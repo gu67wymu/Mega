@@ -1,5 +1,5 @@
 {
- "run": "2026-11-29T07:26:45+00:00",
+ "run": "2026-11-29T20:30:32+00:00",
  "sites": [
   {
    "seed": "https://drload.com/",
@@ -11,7 +11,7 @@
   },
   {
    "seed": "https://mega.io/",
-   "pages": 59,
+   "pages": 60,
    "links": 1,
    "new": 0,
    "blocked": 0,
@@ -83,11 +83,11 @@
   },
   {
    "seed": "https://pastebin.com/archive",
-   "pages": 58,
+   "pages": 33,
    "links": 0,
    "new": 0,
    "blocked": 0,
-   "errors": 2
+   "errors": 9
   },
   {
    "seed": "https://rentry.co/",
@@ -131,7 +131,7 @@
   },
   {
    "seed": "https://github.com/",
-   "pages": 55,
+   "pages": 56,
    "links": 0,
    "new": 0,
    "blocked": 0,
@@ -139,9 +139,9 @@
   },
   {
    "seed": "https://gist.github.com/",
-   "pages": 41,
-   "links": 1,
-   "new": 1,
+   "pages": 42,
+   "links": 0,
+   "new": 0,
    "blocked": 0,
    "errors": 4
   },
@@ -195,7 +195,7 @@
   },
   {
    "seed": "https://wordpress.com/",
-   "pages": 54,
+   "pages": 55,
    "links": 0,
    "new": 0,
    "blocked": 0,
@@ -259,7 +259,7 @@
   },
   {
    "seed": "https://itch.io/",
-   "pages": 54,
+   "pages": 55,
    "links": 0,
    "new": 0,
    "blocked": 0,
@@ -267,7 +267,7 @@
   },
   {
    "seed": "https://gumroad.com/",
-   "pages": 57,
+   "pages": 58,
    "links": 0,
    "new": 0,
    "blocked": 2,
@@ -283,11 +283,11 @@
   },
   {
    "seed": "https://stackexchange.com/",
-   "pages": 29,
+   "pages": 28,
    "links": 0,
    "new": 0,
    "blocked": 0,
-   "errors": 30
+   "errors": 31
   },
   {
    "seed": "https://discourse.org/",
@@ -299,7 +299,7 @@
   },
   {
    "seed": "https://lemmy.world/",
-   "pages": 49,
+   "pages": 59,
    "links": 0,
    "new": 0,
    "blocked": 3,
@@ -314,8 +314,8 @@
    "errors": 0
   }
  ],
- "checked": 1,
+ "checked": 0,
  "total": 2,
- "added": 1,
- "seconds": 1004
+ "added": 0,
+ "seconds": 1006
 }
