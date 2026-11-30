@@ -1,5 +1,5 @@
 {
- "run": "2026-11-29T20:30:32+00:00",
+ "run": "2026-11-30T08:21:16+00:00",
  "sites": [
   {
    "seed": "https://drload.com/",
@@ -11,7 +11,7 @@
   },
   {
    "seed": "https://mega.io/",
-   "pages": 60,
+   "pages": 59,
    "links": 1,
    "new": 0,
    "blocked": 0,
@@ -83,11 +83,11 @@
   },
   {
    "seed": "https://pastebin.com/archive",
-   "pages": 33,
+   "pages": 59,
    "links": 0,
    "new": 0,
    "blocked": 0,
-   "errors": 9
+   "errors": 2
   },
   {
    "seed": "https://rentry.co/",
@@ -131,7 +131,7 @@
   },
   {
    "seed": "https://github.com/",
-   "pages": 56,
+   "pages": 55,
    "links": 0,
    "new": 0,
    "blocked": 0,
@@ -139,7 +139,7 @@
   },
   {
    "seed": "https://gist.github.com/",
-   "pages": 42,
+   "pages": 33,
    "links": 0,
    "new": 0,
    "blocked": 0,
@@ -267,7 +267,7 @@
   },
   {
    "seed": "https://gumroad.com/",
-   "pages": 58,
+   "pages": 56,
    "links": 0,
    "new": 0,
    "blocked": 2,
@@ -283,11 +283,11 @@
   },
   {
    "seed": "https://stackexchange.com/",
-   "pages": 28,
+   "pages": 29,
    "links": 0,
    "new": 0,
    "blocked": 0,
-   "errors": 31
+   "errors": 30
   },
   {
    "seed": "https://discourse.org/",
@@ -317,5 +317,5 @@
  "checked": 0,
  "total": 2,
  "added": 0,
- "seconds": 1006
+ "seconds": 1005
 }
