@@ -1,5 +1,5 @@
 {
- "run": "2026-11-30T08:21:16+00:00",
+ "run": "2026-12-01T02:02:42+00:00",
  "sites": [
   {
    "seed": "https://drload.com/",
@@ -11,7 +11,7 @@
   },
   {
    "seed": "https://mega.io/",
-   "pages": 59,
+   "pages": 58,
    "links": 1,
    "new": 0,
    "blocked": 0,
@@ -75,19 +75,19 @@
   },
   {
    "seed": "https://tumblr.com/",
-   "pages": 55,
+   "pages": 0,
    "links": 0,
    "new": 0,
-   "blocked": 1,
+   "blocked": 0,
    "errors": 1
   },
   {
    "seed": "https://pastebin.com/archive",
-   "pages": 59,
+   "pages": 56,
    "links": 0,
    "new": 0,
    "blocked": 0,
-   "errors": 2
+   "errors": 5
   },
   {
    "seed": "https://rentry.co/",
@@ -131,7 +131,7 @@
   },
   {
    "seed": "https://github.com/",
-   "pages": 55,
+   "pages": 56,
    "links": 0,
    "new": 0,
    "blocked": 0,
@@ -195,7 +195,7 @@
   },
   {
    "seed": "https://wordpress.com/",
-   "pages": 55,
+   "pages": 54,
    "links": 0,
    "new": 0,
    "blocked": 0,
@@ -211,11 +211,11 @@
   },
   {
    "seed": "https://substack.com/",
-   "pages": 0,
+   "pages": 52,
    "links": 0,
    "new": 0,
-   "blocked": 1,
-   "errors": 0
+   "blocked": 0,
+   "errors": 7
   },
   {
    "seed": "https://youtube.com/",
@@ -251,10 +251,10 @@
   },
   {
    "seed": "https://deviantart.com/",
-   "pages": 0,
+   "pages": 55,
    "links": 0,
    "new": 0,
-   "blocked": 0,
+   "blocked": 1,
    "errors": 1
   },
   {
@@ -267,7 +267,7 @@
   },
   {
    "seed": "https://gumroad.com/",
-   "pages": 56,
+   "pages": 48,
    "links": 0,
    "new": 0,
    "blocked": 2,
@@ -314,8 +314,8 @@
    "errors": 0
   }
  ],
- "checked": 0,
+ "checked": 1,
  "total": 2,
  "added": 0,
- "seconds": 1005
+ "seconds": 1067
 }
