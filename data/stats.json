@@ -1,5 +1,5 @@
 {
- "run": "2026-12-01T02:02:42+00:00",
+ "run": "2026-12-02T02:28:13+00:00",
  "sites": [
   {
    "seed": "https://drload.com/",
@@ -11,7 +11,7 @@
   },
   {
    "seed": "https://mega.io/",
-   "pages": 58,
+   "pages": 61,
    "links": 1,
    "new": 0,
    "blocked": 0,
@@ -75,19 +75,19 @@
   },
   {
    "seed": "https://tumblr.com/",
-   "pages": 0,
+   "pages": 56,
    "links": 0,
    "new": 0,
-   "blocked": 0,
+   "blocked": 1,
    "errors": 1
   },
   {
    "seed": "https://pastebin.com/archive",
-   "pages": 56,
+   "pages": 52,
    "links": 0,
    "new": 0,
    "blocked": 0,
-   "errors": 5
+   "errors": 3
   },
   {
    "seed": "https://rentry.co/",
@@ -135,15 +135,15 @@
    "links": 0,
    "new": 0,
    "blocked": 0,
-   "errors": 3
+   "errors": 2
   },
   {
    "seed": "https://gist.github.com/",
-   "pages": 33,
+   "pages": 44,
    "links": 0,
    "new": 0,
    "blocked": 0,
-   "errors": 4
+   "errors": 3
   },
   {
    "seed": "https://gitlab.com/",
@@ -195,7 +195,7 @@
   },
   {
    "seed": "https://wordpress.com/",
-   "pages": 54,
+   "pages": 55,
    "links": 0,
    "new": 0,
    "blocked": 0,
@@ -211,15 +211,15 @@
   },
   {
    "seed": "https://substack.com/",
-   "pages": 52,
+   "pages": 53,
    "links": 0,
    "new": 0,
    "blocked": 0,
-   "errors": 7
+   "errors": 6
   },
   {
    "seed": "https://youtube.com/",
-   "pages": 58,
+   "pages": 56,
    "links": 0,
    "new": 0,
    "blocked": 1,
@@ -251,11 +251,11 @@
   },
   {
    "seed": "https://deviantart.com/",
-   "pages": 55,
+   "pages": 57,
    "links": 0,
    "new": 0,
    "blocked": 1,
-   "errors": 1
+   "errors": 0
   },
   {
    "seed": "https://itch.io/",
@@ -267,7 +267,7 @@
   },
   {
    "seed": "https://gumroad.com/",
-   "pages": 48,
+   "pages": 56,
    "links": 0,
    "new": 0,
    "blocked": 2,
@@ -299,11 +299,11 @@
   },
   {
    "seed": "https://lemmy.world/",
-   "pages": 59,
+   "pages": 56,
    "links": 0,
    "new": 0,
    "blocked": 3,
-   "errors": 0
+   "errors": 1
   },
   {
    "seed": "https://tildes.net/",
@@ -314,8 +314,8 @@
    "errors": 0
   }
  ],
- "checked": 1,
+ "checked": 0,
  "total": 2,
  "added": 0,
- "seconds": 1067
+ "seconds": 1122
 }
