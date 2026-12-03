@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MegaSearch</title>
+<meta name="description" content="Suche nach öffentlich geteilten MEGA-Dateien und -Ordnern">
+<meta name="theme-color" content="#e5322d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MegaSearch">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a fast personal search tool, calm and precise
+   IDEA: a card index drawer: every link is a filed card you can open, copy or pull out
+   PICTURE: the live result list under a large search field is the picture
+   COLOUR and TYPE: white / ink, signal red #e5322d for actions, green online dot; Space Grotesk + Inter
+   LAYOUT: one column up to 880px: title + index status, search, filter rows, results, footer stats */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101217);--ink:light-dark(#14161c,#eceef3);--mute:light-dark(#5d6270,#9aa0ad);--line:light-dark(#e3e5ea,#262a33);--card:light-dark(#f5f6f8,#181b22);--red:#e5322d;--link:light-dark(#c4221d,#ff7a74);--ok:light-dark(#1f8a3b,#5fd07a);--mark:light-dark(#ffe3a3,#5a4612)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:880px;margin:0 auto;padding:max(env(safe-area-inset-top),clamp(20px,4vw,48px)) max(5vw,16px) 56px}
+h1{font:700 clamp(30px,5vw,44px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0 0 6px;display:flex;align-items:center;gap:.3em}
+h1 i{display:inline-block;width:.58em;height:.58em;border-radius:50%;background:var(--red)}
+.meta{color:var(--mute);font-size:14px;margin:0 0 18px;min-height:22px}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:6px 6px 6px 14px;position:sticky;top:8px;z-index:3}
+.search:focus-within{border-color:var(--red)}
+.search input{flex:1;font:500 19px/1.3 Inter,sans-serif;border:0;background:none;color:var(--ink);padding:10px 0;outline:none}
+.btn{font:600 16px Inter,sans-serif;border:0;border-radius:12px;padding:0 20px;min-height:48px;background:var(--red);color:#fff;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.chip{font:500 15px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{font-size:12px;opacity:.7}
+.chip.opt{font-size:14px;min-height:36px;padding:0 12px}
+.chip.opt[aria-pressed=true]{background:var(--card);color:var(--ink);border-color:var(--red)}
+.chip.opt[aria-pressed=true]::before{content:'✓';color:var(--red);font-weight:700}
+select{font:500 14px Inter,sans-serif;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.status{margin:18px 0 8px;color:var(--mute);font-size:14px;min-height:20px}
+.note{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--card);border:1.5px dashed var(--line);font-size:14px;color:var(--mute)}
+.list{display:flex;flex-direction:column;gap:10px}
+.card{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px 14px;padding:14px;border:1.5px solid var(--line);border-radius:14px;align-items:start}
+.ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--card);color:var(--red);position:relative}
+.ic svg{width:24px;height:24px}
+.dot{position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;border:2px solid var(--bg);background:var(--mute)}
+.dot.on{background:var(--ok)}.dot.off{background:var(--red)}
+.body{display:flex;flex-direction:column;gap:3px}
+.tt{font-weight:600;overflow-wrap:anywhere;line-height:1.35}
+.sub{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.sub a{color:var(--mute)}
+.ctx{font-size:14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.warn{font-size:13px;color:var(--link)}
+mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+.acts{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.open{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;background:var(--red);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.small{font:500 13px Inter,sans-serif;min-height:34px;padding:0 10px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;white-space:nowrap}
+.content{grid-column:2 / -1;margin:2px 0 0;padding:8px 12px;border-radius:10px;background:var(--card);font-size:13px;list-style:none;columns:2 220px;column-gap:18px}
+.content li{break-inside:avoid;overflow-wrap:anywhere;padding:1px 0}
+.linkrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.linkrow button{font:500 13px Inter,sans-serif;background:none;border:0;color:var(--link);cursor:pointer;padding:4px 0;min-height:30px;text-decoration:underline;text-underline-offset:3px}
+.ghost{font:600 15px Inter,sans-serif;min-height:46px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;margin:14px auto 0;display:block}
+.empty{padding:26px 18px;border:1.5px dashed var(--line);border-radius:14px;color:var(--mute);text-align:center}
+.empty a{color:var(--link)}
+.skel{height:92px;border-radius:14px;background:linear-gradient(90deg,var(--card),var(--line),var(--card));background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.foot{margin-top:40px;border-top:1px solid var(--line);padding-top:18px;color:var(--mute);font-size:14px}
+.foot p{margin:0 0 10px;max-width:72ch}
+.foot a{color:var(--link)}
+.foot button{font:inherit;background:none;border:0;color:var(--link);cursor:pointer;padding:0;text-decoration:underline}
+details summary{cursor:pointer;min-height:32px;color:var(--ink);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:10px 0}
+.kpi{background:var(--card);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font:700 22px/1.1 "Space Grotesk",Inter,sans-serif;color:var(--ink)}
+.kpi span{font-size:12px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:64px;margin:8px 0 4px}
+.bars div{flex:1;background:var(--red);border-radius:3px 3px 0 0;min-height:2px;opacity:.85}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+@media(max-width:600px){
+  .card{grid-template-columns:44px minmax(0,1fr)}
+  .acts{grid-column:1 / -1;flex-direction:row}
+  .acts .open{flex:1}
+  .content{grid-column:1 / -1;columns:1}
+  .search input{font-size:17px}
+  .btn{padding:0 14px}
+}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}.toast{transition:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1><i aria-hidden="true"></i>MegaSearch</h1>
+  <p class="meta" id="meta">Index wird geladen …</p>
+
+  <form class="search" id="f" role="search">
+    <input id="q" type="search" placeholder="Wonach suchst du? z. B. Album, Skript, Serie" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Suchbegriff" enterkeyhint="search">
+    <button class="btn" type="submit">Suchen</button>
+  </form>
+
+  <div class="row" id="kinds" aria-label="Linkart"></div>
+  <div class="row" id="cats" aria-label="Kategorie"></div>
+  <div class="row">
+    <button type="button" class="chip opt" id="optDead" aria-pressed="false" title="Auch Links zeigen, die offline sind oder deren Schlüssel nicht passt">Auch tote Links</button>
+    <button type="button" class="chip opt" id="optNokey" aria-pressed="false" title="Auch Links zeigen, die ohne Schlüssel gepostet wurden">Auch ohne Schlüssel</button>
+    <select id="sort" aria-label="Sortierung">
+      <option value="rel">Beste Treffer</option>
+      <option value="new">Neueste zuerst</option>
+      <option value="size">Größte zuerst</option>
+    </select>
+  </div>
+
+  <p class="status" id="status" aria-live="polite"></p>
+  <div class="note" id="note" hidden></div>
+  <div class="list" id="list"></div>
+  <button type="button" class="ghost" id="more" hidden>Mehr anzeigen</button>
+
+  <section class="foot">
+    <details id="statsBox"><summary>So wächst der Index</summary><div id="stats">Noch keine Daten.</div></details>
+    <p style="margin-top:14px">Der Crawler läuft automatisch alle 6 Stunden auf GitHub. Er durchsucht das öffentliche Webarchiv Common Crawl und Seiten, auf denen Links gepostet wurden, nach MEGA- und drload-Links und prüft bei MEGA, ob sie noch funktionieren. robots.txt wird beachtet, nicht jugendfreie Inhalte werden nicht aufgenommen.</p>
+    <p>Lade nur Inhalte, die du rechtlich nutzen darfst. Illegale Inhalte bei MEGA melden: <a href="mailto:abuse@mega.io">abuse@mega.io</a> (abuse@mega.io)</p>
+    <p><a href="linkfinder.html">Live-Suche über Google</a> · <a id="runsLink" href="https://github.com/gu67wymu/Mega/actions" target="_blank" rel="noopener">Crawler-Läufe</a><span id="unhideWrap" hidden> · <button type="button" id="unhide">Ausgeblendete wieder zeigen</button></span></p>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const CATS = ['other','video','audio','doc','archive','software','image'];
+const CAT_LABEL = {video:'Video',audio:'Audio',doc:'Dokumente',archive:'Archive',software:'Software',image:'Bilder',other:'Sonstiges'};
+const KINDS = [{id:'all',l:'Alle'},{id:'folder',l:'Ordner'},{id:'file',l:'Dateien'},{id:'drload',l:'drload'}];
+const ALPH = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+const PAGE = 20;
+const DEFAULT_STOP = 'http https www com net org html htm php asp aspx index mega nz co app io folder file files link links download downloads descargar telecharger the and of to in for on with by from at is are be or as it this that an a de la le el en y los las del et les des un une du au por para con se es der die das und mit von im zu auf ein eine den dem ist fur für oder als bei';
+const st = {kind:'all', cat:'', dead:false, nokey:false, sort:'rel', shown:0};
+let STOP = new Set(DEFAULT_STOP.split(' '));
+let IDX = null, run = 0, results = [], terms = [], fuzzy = false, hiddenCount = 0;
+const shardCache = new Map(), docCache = new Map();
+let hidden = new Set();
+try { hidden = new Set(JSON.parse(localStorage.getItem('msHidden') || '[]')); } catch (e) {}
+
+// ---------- Herkunft der Daten ----------
+const host = location.hostname;
+const OWNER = host.endsWith('.github.io') ? host.split('.')[0] : 'gu67wymu';
+const REPO = host.endsWith('.github.io') ? (location.pathname.split('/').filter(Boolean)[0] || 'Mega') : 'Mega';
+const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/megadata/`;
+const RAW_MAIN = `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/`;
+$('runsLink').href = `https://github.com/${OWNER}/${REPO}/actions`;
+
+async function getJSON(url, fresh) {
+  const r = await fetch(fresh ? url + (url.includes('?') ? '&' : '?') + 't=' + Date.now() : url, fresh ? {cache: 'no-store'} : {});
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+
+// ---------- Normalisierung (wie im Crawler) ----------
+const fold = s => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+const cpLen = t => [...t].length;
+const toks = s => (fold(s).match(/[\p{L}\p{N}]+/gu) || []).filter(t => { const n = cpLen(t); return n >= 2 && n <= 40 && !STOP.has(t); });
+const shardOf = t => /^[a-z0-9]{2}/.test(t) ? t.slice(0, 2) : 'u' + (t.codePointAt(0) % 64);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function hl(text) {
+  const s = String(text || '');
+  if (!terms.length) return esc(s);
+  return s.split(/([\p{L}\p{N}]+)/u).map(part => {
+    const f = fold(part);
+    return f && terms.some(t => f.startsWith(t)) ? '<mark>' + esc(part) + '</mark>' : esc(part);
+  }).join('');
+}
+const fmtSize = b => { if (!b) return ''; const u = ['B','KB','MB','GB','TB']; let i = 0; b = Number(b); while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toLocaleString('de-DE', {maximumFractionDigits: 1}) : b) + ' ' + u[i]; };
+const fmtDate = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'}); };
+const fmtDateTime = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('de-DE', {dateStyle: 'medium', timeStyle: 'short'}); };
+const nf = n => Number(n || 0).toLocaleString('de-DE');
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+
+// ---------- Index laden ----------
+async function loadFull() {
+  const cur = await getJSON('search/current.json', true);
+  const base = 'search/' + cur.bid + '/';
+  const meta = await getJSON(base + 'meta.json');
+  const n = meta.n, fb = new Uint8Array(n), cb = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { fb[i] = ALPH.indexOf(meta.flags[i]); cb[i] = meta.cats.charCodeAt(i) - 48; }
+  const sizes = meta.sizes ? meta.sizes.split(',').map(x => parseInt(x, 16) || 0) : [];
+  if (meta.stop) STOP = new Set(meta.stop);
+  return {mode: 'full', base, n, fb, cb, sizes, dps: meta.dps || 100, shards: new Set(meta.shards || []), split: meta.split || {}, updated: meta.updated};
+}
+
+function fromV1(e) {
+  return {t: e.t, h: e.h, i: e.id, k: e.key || undefined, n: e.name, z: e.size, fc: e.files, s: e.status, c: 'other', f: (e.found || '').slice(0, 10), u: (e.src || [])[0], T: e.srcTitle, x: e.ctx};
+}
+
+async function loadLite() {
+  let data = null;
+  for (const url of ['data/lite.json', RAW + 'lite.json']) {
+    try { data = await getJSON(url, true); if (data && data.items) break; } catch (e) { data = null; }
+  }
+  if (!data) {
+    try { const v1 = await getJSON(RAW_MAIN + 'data/index.json', true); data = {items: (v1.items || []).map(fromV1), updated: v1.updated, total: v1.count}; } catch (e) {}
+  }
+  if (!data) return null;
+  const docs = data.items;
+  docs.forEach((d, i) => { d._n = i; d._s = ' ' + fold([d.n, d.T, d.x, (d.N || []).join(' '), d.i, CAT_LABEL[d.c] || '', d.t === 'folder' ? 'ordner' : 'datei'].join(' ')); });
+  return {mode: 'lite', n: docs.length, docs, total: data.total, updated: data.updated};
+}
+
+// ---------- Suche: voller Index ----------
+function shard(name) {
+  if (!IDX.shards.has(name)) return Promise.resolve(null);
+  if (!shardCache.has(name)) {
+    shardCache.set(name, getJSON(IDX.base + 't/' + name + '.json').catch(e => { shardCache.delete(name); throw e; }));
+  }
+  return shardCache.get(name);
+}
+function shardsFor(tok) {
+  const p = shardOf(tok);
+  const sp = IDX.split[p];
+  if (!sp) return [p];
+  return cpLen(tok) >= 3 ? [[...tok].slice(0, 3).join('')] : sp;
+}
+async function postings(tok) {
+  const m = new Map();
+  for (const sh of await Promise.all(shardsFor(tok).map(shard))) {
+    if (sh) addPostings(sh, tok, m);
+  }
+  return m;
+}
+function addPostings(sh, tok, m) {
+  for (const t in sh) {
+    if (!t.startsWith(tok)) continue;
+    const exact = t === tok;
+    let v = 0;
+    for (const d of sh[t]) {
+      v += d;
+      const doc = Math.floor(v / 8), w = Math.max(1, (v % 8) - (exact ? 0 : 1));
+      if (w > (m.get(doc) || 0)) m.set(doc, w);
+    }
+  }
+}
+function docShard(n) {
+  const s = Math.floor(n / IDX.dps);
+  if (!docCache.has(s)) docCache.set(s, getJSON(IDX.base + 'd/' + s + '.json').catch(e => { docCache.delete(s); throw e; }));
+  return docCache.get(s).then(arr => arr[n % IDX.dps]);
+}
+
+function flagsOf(n) {
+  if (IDX.mode === 'full') {
+    const f = IDX.fb[n];
+    return {folder: !!(f & 1), drl: !!(f & 2), key: !!(f & 4), st: (f >> 3) & 3, cat: IDX.cb[n], size: IDX.sizes[n] || 0};
+  }
+  const d = IDX.docs[n];
+  const stc = d.s === 'online' ? 1 : d.s === 'offline' ? 2 : d.s === 'badkey' ? 3 : 0;
+  return {folder: d.t === 'folder', drl: d.h === 'drload', key: d.h === 'drload' || !!d.k, st: stc, cat: Math.max(0, CATS.indexOf(d.c || 'other')), size: (d.z || 0) / 1048576};
+}
+function passBase(F) {
+  if (st.kind === 'folder' && (!F.folder || F.drl)) return false;
+  if (st.kind === 'file' && (F.folder || F.drl)) return false;
+  if (st.kind === 'drload' && !F.drl) return false;
+  return true;
+}
+function passOpts(F) {
+  if (!st.dead && (F.st === 2 || F.st === 3)) return false;
+  if (!st.nokey && !F.key) return false;
+  return true;
+}
+
+async function execute() {
+  const my = ++run;
+  const q = $('q').value.trim();
+  terms = [...new Set(toks(q))].slice(0, 8);
+  fuzzy = false;
+  let scores = null;
+  if (terms.length) {
+    if (IDX.mode === 'full') {
+      let maps;
+      try { maps = await Promise.all(terms.map(postings)); }
+      catch (e) { return reloadAndRetry(my); }
+      if (my !== run) return;
+      maps.sort((a, b) => a.size - b.size);
+      scores = new Map();
+      for (const [d, w] of maps[0]) {
+        let s = w, ok = true;
+        for (let i = 1; i < maps.length; i++) { const x = maps[i].get(d); if (!x) { ok = false; break; } s += x; }
+        if (ok) scores.set(d, s);
+      }
+      if (!scores.size && maps.length > 1) {
+        fuzzy = true;
+        for (const m of maps) for (const [d, w] of m) scores.set(d, (scores.get(d) || 0) + w);
+      }
+    } else {
+      scores = new Map();
+      const docs = IDX.docs;
+      const match = (d, t) => d._s.includes(' ' + t) || d._s.includes(t);
+      for (const d of docs) {
+        let s = 0, all = true;
+        for (const t of terms) {
+          if (fold(d.n || '').includes(t)) s += 6;
+          else if (match(d, t)) s += 2;
+          else { all = false; break; }
+        }
+        if (all) scores.set(d._n, s);
+      }
+      if (!scores.size && terms.length > 1) {
+        fuzzy = true;
+        for (const d of docs) { let s = 0; for (const t of terms) if (d._s.includes(t)) s += 2; if (s) scores.set(d._n, s); }
+      }
+    }
+  }
+  // Filtern + Kategorien zählen
+  const catCount = new Array(CATS.length).fill(0);
+  const out = [];
+  let skipped = 0;
+  const consider = n => {
+    const F = flagsOf(n);
+    if (!passBase(F)) return;
+    if (!passOpts(F)) { skipped++; return; }
+    catCount[F.cat]++;
+    if (st.cat && CATS[F.cat] !== st.cat) return;
+    out.push(n);
+  };
+  if (scores) for (const n of scores.keys()) consider(n);
+  else for (let n = 0; n < IDX.n; n++) consider(n);
+  // Sortieren
+  const sortMode = st.sort === 'rel' && !scores ? 'new' : st.sort;
+  if (sortMode === 'new') out.sort((a, b) => a - b);
+  else {
+    const keyed = out.map(n => {
+      const F = flagsOf(n);
+      return [n, sortMode === 'size' ? F.size : scores.get(n) + (F.st === 1 ? 2 : 0) + (F.key ? 1 : 0)];
+    });
+    keyed.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    for (let i = 0; i < keyed.length; i++) out[i] = keyed[i][0];
+  }
+  results = out;
+  st.shown = 0;
+  hiddenCount = skipped;
+  renderCats(catCount);
+  $('list').innerHTML = '';
+  await showMore(my, true);
+  try {
+    const u = new URL(location.href);
+    q ? u.searchParams.set('q', q) : u.searchParams.delete('q');
+    history.replaceState(null, '', u);
+  } catch (e) {}
+}
+
+async function reloadAndRetry(my) {
+  try { IDX = await loadFull(); shardCache.clear(); docCache.clear(); if (my === run) execute(); }
+  catch (e) { setStatus('Der Index wird gerade aktualisiert. Bitte gleich noch einmal versuchen.'); }
+}
+
+function setStatus(t) { $('status').textContent = t; }
+
+async function getDoc(n) {
+  return IDX.mode === 'full' ? docShard(n) : IDX.docs[n];
+}
+
+async function showMore(my, first) {
+  const list = $('list');
+  if (!results.length) {
+    list.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'empty';
+    if (!IDX.n) box.innerHTML = 'Der Index wird gerade aufgebaut. Der Crawler läuft alle 6 Stunden – schau bald wieder vorbei.';
+    else box.innerHTML = 'Keine Treffer. Probiere einen anderen oder englischen Begriff, weniger Filter oder die <a href="linkfinder.html">Live-Suche über Google</a>.';
+    list.appendChild(box);
+    updateStatus();
+    $('more').hidden = true;
+    return;
+  }
+  const skel = [];
+  if (first) for (let i = 0; i < 3; i++) { const s = document.createElement('div'); s.className = 'skel'; list.appendChild(s); skel.push(s); }
+  let added = 0;
+  while (added < PAGE && st.shown < results.length) {
+    const batch = results.slice(st.shown, st.shown + PAGE - added);
+    st.shown += batch.length;
+    let docs;
+    try { docs = await Promise.all(batch.map(getDoc)); }
+    catch (e) { skel.forEach(s => s.remove()); return reloadAndRetry(my); }
+    if (my !== run) return;
+    for (const d of docs) {
+      if (!d || hidden.has(d.i)) continue;
+      list.appendChild(card(d));
+      added++;
+    }
+  }
+  skel.forEach(s => s.remove());
+  $('more').hidden = st.shown >= results.length;
+  updateStatus();
+}
+
+function updateStatus() {
+  let t = nf(results.length) + (results.length === 1 ? ' Treffer' : ' Treffer');
+  if (!terms.length) t = nf(results.length) + ' Links' + (st.sort === 'size' ? ', größte zuerst' : ', neueste zuerst');
+  if (hiddenCount) t += ` · ${nf(hiddenCount)} tote oder ohne Schlüssel ausgeblendet`;
+  if (fuzzy) t += ' · keine exakten Treffer, ähnliche Ergebnisse';
+  setStatus(t);
+}
+
+// ---------- Karten ----------
+const ICONS = {
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  video: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/>',
+  audio: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>',
+  software: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M8 10l2 2-2 2M12 14h4"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
+  other: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+};
+function icon(d) {
+  const p = d.t === 'folder' ? ICONS.folder : (ICONS[d.c] || ICONS.other);
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+}
+function linkOf(d) {
+  const dom = d.h === 'drload' ? 'drload.com' : 'mega.nz';
+  return `https://${dom}/${d.t}/${encodeURIComponent(d.i)}` + (d.k && /^[A-Za-z0-9_-]+$/.test(d.k) ? '#' + d.k : '');
+}
+function titleOf(d) {
+  return d.n || d.T || (d.t === 'folder' ? 'MEGA-Ordner ' : 'MEGA-Datei ') + d.i;
+}
+function card(d) {
+  const el = document.createElement('article');
+  el.className = 'card';
+  const ic = document.createElement('div');
+  ic.className = 'ic';
+  ic.innerHTML = icon(d);
+  const dot = document.createElement('span');
+  dot.className = 'dot' + (d.s === 'online' ? ' on' : (d.s === 'offline' || d.s === 'badkey') ? ' off' : '');
+  dot.title = d.s === 'online' ? 'Online geprüft' : d.s === 'offline' ? 'Offline / gelöscht' : d.s === 'badkey' ? 'Schlüssel ungültig' : 'Noch nicht geprüft';
+  ic.appendChild(dot);
+
+  const body = document.createElement('div');
+  body.className = 'body';
+  const tt = document.createElement('div');
+  tt.className = 'tt';
+  tt.innerHTML = hl(titleOf(d));
+  body.appendChild(tt);
+  const bits = [d.t === 'folder' ? 'Ordner' : 'Datei'];
+  if (d.fc != null && d.t === 'folder') bits.push(nf(d.fc) + (d.fc === 1 ? ' Datei' : ' Dateien'));
+  if (d.z) bits.push(fmtSize(d.z));
+  if (d.E && d.E.length) bits.push(d.E.slice(0, 3).map(([e, c]) => e.toUpperCase() + (c > 1 ? ' ×' + c : '')).join(', '));
+  if (d.c && d.c !== 'other') bits.push(CAT_LABEL[d.c]);
+  if (d.h === 'drload') bits.push('drload');
+  if (d.s === 'online') bits.push('online');
+  if (d.f) bits.push('gefunden ' + fmtDate(d.f));
+  const sub = document.createElement('div');
+  sub.className = 'sub';
+  sub.textContent = bits.join(' · ');
+  if (d.u && /^https?:\/\//.test(d.u)) {
+    sub.append(' · ');
+    const a = document.createElement('a');
+    a.href = d.u; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
+    a.textContent = 'Quelle: ' + hostOf(d.u);
+    sub.appendChild(a);
+  }
+  body.appendChild(sub);
+  const ctxText = d.x || (d.n && d.T && d.T !== d.n ? d.T : '');
+  if (ctxText) {
+    const c = document.createElement('div');
+    c.className = 'ctx';
+    c.innerHTML = hl(ctxText);
+    body.appendChild(c);
+  }
+  let warn = '';
+  if (d.s === 'offline') warn = 'Dieser Link ist offline oder wurde gelöscht.';
+  else if (d.s === 'badkey') warn = 'Der gepostete Schlüssel passt nicht – der Link lässt sich so nicht öffnen.';
+  else if (d.h === 'mega' && !d.k) warn = 'Ohne Schlüssel gepostet – MEGA fragt beim Öffnen danach (steht evtl. in der Quelle).';
+  if (warn) { const w = document.createElement('div'); w.className = 'warn'; w.textContent = warn; body.appendChild(w); }
+
+  const row = document.createElement('div');
+  row.className = 'linkrow';
+  let content = null;
+  if (d.N && d.N.length) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Inhalt anzeigen (' + (d.fc != null ? nf(d.fc) + ' Dateien' : d.N.length) + ')';
+    b.setAttribute('aria-expanded', 'false');
+    b.onclick = () => {
+      if (!content) {
+        content = document.createElement('ul');
+        content.className = 'content';
+        d.N.forEach(n => { const li = document.createElement('li'); li.innerHTML = hl(n); content.appendChild(li); });
+        if (d.fc && d.fc > d.N.length) { const li = document.createElement('li'); li.textContent = '… und ' + nf(d.fc - d.N.length) + ' weitere'; content.appendChild(li); }
+        el.appendChild(content);
+        content.hidden = true;
+      }
+      content.hidden = !content.hidden;
+      b.setAttribute('aria-expanded', String(!content.hidden));
+      b.textContent = (content.hidden ? 'Inhalt anzeigen (' : 'Inhalt ausblenden (') + (d.fc != null ? nf(d.fc) + ' Dateien' : d.N.length) + ')';
+    };
+    row.appendChild(b);
+  }
+  const hide = document.createElement('button');
+  hide.type = 'button';
+  hide.textContent = 'Ausblenden';
+  hide.onclick = () => {
+    hidden.add(d.i);
+    try { localStorage.setItem('msHidden', JSON.stringify([...hidden])); } catch (e) {}
+    el.remove();
+    $('unhideWrap').hidden = false;
+    toast('Ausgeblendet');
+  };
+  row.appendChild(hide);
+  body.appendChild(row);
+
+  const acts = document.createElement('div');
+  acts.className = 'acts';
+  const open = document.createElement('a');
+  open.className = 'open';
+  open.href = linkOf(d);
+  open.target = '_blank';
+  open.rel = 'noopener noreferrer';
+  open.textContent = 'Öffnen';
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'small';
+  copy.textContent = 'Link kopieren';
+  copy.onclick = async () => {
+    const url = linkOf(d);
+    try { await navigator.clipboard.writeText(url); toast('Link kopiert'); }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast('Link kopiert'); } catch (x) { toast('Kopieren nicht möglich'); }
+      ta.remove();
+    }
+  };
+  acts.append(open, copy);
+  el.append(ic, body, acts);
+  return el;
+}
+
+let toastT;
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1600); }
+
+// ---------- Filter ----------
+function renderKinds() {
+  const box = $('kinds'); box.innerHTML = '';
+  KINDS.forEach(k => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = k.l;
+    b.setAttribute('aria-pressed', String(st.kind === k.id));
+    b.onclick = () => { st.kind = k.id; renderKinds(); execute(); };
+    box.appendChild(b);
+  });
+}
+function renderCats(counts) {
+  const box = $('cats'); box.innerHTML = '';
+  CATS.slice(1).concat('other').forEach(c => {
+    const i = CATS.indexOf(c);
+    const n = counts ? counts[i] : 0;
+    if (!n && st.cat !== c) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip';
+    b.setAttribute('aria-pressed', String(st.cat === c));
+    b.append(CAT_LABEL[c] + ' ');
+    const s = document.createElement('small'); s.textContent = nf(n); b.appendChild(s);
+    b.onclick = () => { st.cat = st.cat === c ? '' : c; execute(); };
+    box.appendChild(b);
+  });
+}
+function toggle(id, prop) {
+  $(id).onclick = () => { st[prop] = !st[prop]; $(id).setAttribute('aria-pressed', String(st[prop])); execute(); };
+}
+
+// ---------- Statistik ----------
+async function loadStats() {
+  let s = null;
+  for (const url of ['data/stats.json', RAW + 'stats.json']) { try { s = await getJSON(url, true); break; } catch (e) {} }
+  if (!s || !s.run) return;
+  const box = $('stats'); box.textContent = '';
+  const kp = document.createElement('div'); kp.className = 'kpis';
+  const add = (v, l) => { const k = document.createElement('div'); k.className = 'kpi'; const b = document.createElement('b'); b.textContent = v; const sp = document.createElement('span'); sp.textContent = l; k.append(b, sp); kp.appendChild(k); };
+  add(nf(s.total), 'Links im Index');
+  add(nf(s.openable), 'direkt öffnbar');
+  add(nf(s.added), 'neu im letzten Lauf');
+  if (s.cc) add(nf(s.cc.pages), 'Webseiten im letzten Lauf durchsucht');
+  box.appendChild(kp);
+  const h = (s.history || []).slice(-30);
+  if (h.length > 1) {
+    const max = Math.max(...h.map(x => x.total || 0), 1);
+    const bars = document.createElement('div'); bars.className = 'bars';
+    h.forEach(x => { const d = document.createElement('div'); d.style.height = Math.max(2, (x.total || 0) / max * 100) + '%'; d.title = fmtDateTime(x.run) + ': ' + nf(x.total) + ' Links'; bars.appendChild(d); });
+    box.appendChild(bars);
+    const cap = document.createElement('p'); cap.textContent = 'Links im Index über die letzten ' + h.length + ' Läufe'; box.appendChild(cap);
+  }
+  const p = document.createElement('p');
+  const cc = s.cc || {}, mg = s.mega || {}, rv = s.revisit || {};
+  p.textContent = `Letzter Lauf ${fmtDateTime(s.run)}: ${nf(cc.files)} Archivdateien von Common Crawl (${nf(cc.pages)} Seiten, ${nf(cc.links)} Links), ${nf(rv.pages)} Fundseiten live besucht, ${nf(mg.checked)} Links bei MEGA geprüft (${nf(mg.online)} online, ${nf(mg.offline)} offline).`;
+  box.appendChild(p);
+}
+
+// ---------- Start ----------
+$('f').addEventListener('submit', e => { e.preventDefault(); clearTimeout(window._t); execute(); $('q').blur(); });
+$('q').addEventListener('input', () => { clearTimeout(window._t); window._t = setTimeout(execute, 250); });
+$('sort').addEventListener('change', () => { st.sort = $('sort').value; execute(); });
+$('more').addEventListener('click', () => showMore(run, false));
+$('unhideWrap').hidden = !hidden.size;
+$('unhide').addEventListener('click', () => { hidden.clear(); try { localStorage.removeItem('msHidden'); } catch (e) {} $('unhideWrap').hidden = true; execute(); });
+toggle('optDead', 'dead'); toggle('optNokey', 'nokey');
+renderKinds(); renderCats(null);
+
+(async () => {
+  const pre = new URLSearchParams(location.search).get('q');
+  if (pre) $('q').value = pre;
+  try { IDX = await loadFull(); } catch (e) { IDX = null; }
+  if (!IDX) {
+    IDX = await loadLite();
+    if (IDX && IDX.n) {
+      const note = $('note');
+      note.hidden = false;
+      note.textContent = `Eingeschränkter Modus: durchsucht werden die neuesten ${nf(IDX.n)} öffnbaren Links` + (IDX.total ? ` von ${nf(IDX.total)}` : '') + '. Der volle Index erscheint, sobald GitHub Pages auf „GitHub Actions“ umgestellt ist.';
+    }
+  }
+  if (!IDX) { IDX = {mode: 'lite', n: 0, docs: []}; $('meta').textContent = 'Noch kein Index vorhanden.'; }
+  else $('meta').textContent = nf(IDX.n) + ' Links im Index' + (IDX.updated ? ' · aktualisiert ' + fmtDateTime(IDX.updated) : '');
+  await execute();
+  loadStats();
+})();
+}
+</script>
+</body>
+</html>

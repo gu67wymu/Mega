@@ -1,0 +1,7 @@
+# Sperrliste für MegaSearch
+# Alles, was hier steht, wird aus dem Index entfernt und nie wieder aufgenommen.
+# Eine Angabe pro Zeile:
+#   - eine MEGA- oder drload-ID (die 8 Zeichen nach /folder/ bzw. /file/), z. B.  AbCd1234
+#   - eine Website (alle Links, die dort gefunden wurden), z. B.             beispiel-forum.de
+#   - ein Wort oder Ausdruck im Namen/Umfeld, z. B.                         spam angebot
+# Zeilen mit # sind Kommentare.
