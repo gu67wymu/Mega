@@ -122,7 +122,7 @@ details summary{cursor:pointer;min-height:32px;color:var(--ink);font-weight:600}
 
   <section class="foot">
     <details id="statsBox"><summary>So wächst der Index</summary><div id="stats">Noch keine Daten.</div></details>
-    <p style="margin-top:14px">Der Crawler läuft automatisch alle 6 Stunden auf GitHub. Er durchsucht das öffentliche Webarchiv Common Crawl und Seiten, auf denen Links gepostet wurden, nach MEGA- und drload-Links und prüft bei MEGA, ob sie noch funktionieren. robots.txt wird beachtet, nicht jugendfreie Inhalte werden nicht aufgenommen.</p>
+    <p style="margin-top:14px">Der Crawler läuft automatisch alle 6 Stunden auf GitHub. Er durchsucht das öffentliche Webarchiv Common Crawl und Seiten, auf denen Links gepostet wurden, nach MEGA- und drload-Links und prüft bei MEGA, ob sie noch funktionieren. robots.txt wird beachtet, nicht jugendfreie Inhalte werden nicht aufgenommen. Noch ungeprüfte Links fragt die Seite beim Anzeigen direkt bei MEGA ab.</p>
     <p>Lade nur Inhalte, die du rechtlich nutzen darfst. Illegale Inhalte bei MEGA melden: <a href="mailto:abuse@mega.io">abuse@mega.io</a> (abuse@mega.io)</p>
     <p><a href="linkfinder.html">Live-Suche über Google</a> · <a id="runsLink" href="https://github.com/gu67wymu/Mega/actions" target="_blank" rel="noopener">Crawler-Läufe</a><span id="unhideWrap" hidden> · <button type="button" id="unhide">Ausgeblendete wieder zeigen</button></span></p>
   </section>
@@ -385,7 +385,9 @@ async function showMore(my, first) {
     if (my !== run) return;
     for (const d of docs) {
       if (!d || hidden.has(d.i)) continue;
-      list.appendChild(card(d));
+      const el = card(d);
+      list.appendChild(el);
+      if (needsLive(d)) enqueueLive(d, el);
       added++;
     }
   }
@@ -400,6 +402,179 @@ function updateStatus() {
   if (hiddenCount) t += ` · ${nf(hiddenCount)} tote oder ohne Schlüssel ausgeblendet`;
   if (fuzzy) t += ' · keine exakten Treffer, ähnliche Ergebnisse';
   setStatus(t);
+}
+
+
+// ---------- Live-Prüfung bei MEGA (direkt im Browser) ----------
+// Links, die der Crawler noch nicht prüfen konnte, werden beim Anzeigen
+// direkt bei MEGA abgefragt: Name, Größe, Ordnerinhalt, online/offline.
+const MEGA_API = 'https://g.api.mega.co.nz/cs';
+const LIVE_TTL = 2 * 86400e3;
+let liveCache = {};
+try { liveCache = JSON.parse(localStorage.getItem('msLive') || '{}'); } catch (e) {}
+function saveLive() {
+  try {
+    const ks = Object.keys(liveCache);
+    if (ks.length > 900) ks.sort((a, b) => liveCache[a].at - liveCache[b].at).slice(0, ks.length - 700).forEach(k => delete liveCache[k]);
+    localStorage.setItem('msLive', JSON.stringify(liveCache));
+  } catch (e) {}
+}
+const b64u = s => {
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/').replace(/,/g, '');
+  while (s.length % 4) s += '=';
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+};
+const aesKey = raw => crypto.subtle.importKey('raw', raw, 'AES-CBC', false, ['encrypt', 'decrypt']);
+async function cbcNoPad(key, data) {
+  // WebCrypto erwartet PKCS#7-Auffüllung: passenden Block anhängen, damit sie gültig ist
+  const last = data.slice(data.length - 16);
+  const pad = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CBC', iv: last}, key, new Uint8Array(16).fill(16))).slice(0, 16);
+  const ext = new Uint8Array(data.length + 16);
+  ext.set(data); ext.set(pad, data.length);
+  return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-CBC', iv: new Uint8Array(16)}, key, ext));
+}
+async function ecb(key, data) {
+  const out = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i += 16) out.set(await cbcNoPad(key, data.slice(i, i + 16)), i);
+  return out;
+}
+const halfXor = k32 => { const k = new Uint8Array(16); for (let i = 0; i < 16; i++) k[i] = k32[i] ^ k32[i + 16]; return k; };
+async function decAttr(at, keyBytes) {
+  try {
+    const data = b64u(at || '');
+    if (!data.length || data.length % 16) return null;
+    const plain = await cbcNoPad(await aesKey(keyBytes), data);
+    const txt = new TextDecoder().decode(plain).replace(/\0+$/, '');
+    return txt.startsWith('MEGA{') ? JSON.parse(txt.slice(4)) : null;
+  } catch (e) { return null; }
+}
+async function megaCall(payload, folder) {
+  const r = await fetch(MEGA_API + '?id=' + Math.floor(Math.random() * 1e9) + (folder ? '&n=' + encodeURIComponent(folder) : ''),
+    {method: 'POST', body: JSON.stringify([payload]), headers: {'Content-Type': 'application/json'}});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  let res = await r.json();
+  if (Array.isArray(res)) res = res.length ? res[0] : -9;
+  return res;
+}
+const OFFLINE = [-8, -9, -11, -16];
+async function liveCheck(d) {
+  const key = b64u(d.k);
+  if (d.t === 'file') {
+    const res = await megaCall({a: 'g', p: d.i});
+    if (typeof res === 'number') return OFFLINE.includes(res) ? {s: 'offline'} : null;
+    const attr = key.length === 32 && res.at ? await decAttr(res.at, halfXor(key)) : null;
+    return attr && attr.n ? {s: 'online', n: String(attr.n), z: res.s} : {s: 'badkey', z: res.s};
+  }
+  const res = await megaCall({a: 'f', c: 1, ca: 1, r: 1}, d.i);
+  if (typeof res === 'number') return OFFLINE.includes(res) ? {s: 'offline'} : null;
+  const nodes = (res.f || []).filter(n => n && typeof n === 'object');
+  const handles = new Set(nodes.map(n => n.h));
+  const root = nodes.find(n => n.t === 1 && !handles.has(n.p));
+  const files = nodes.filter(n => n.t === 0);
+  const size = files.reduce((a, n) => a + (Number(n.s) || 0), 0);
+  if (key.length !== 16) return {s: 'online', fc: files.length, z: size};
+  const sk = await aesKey(key);
+  const nodeName = async n => {
+    for (const part of String(n.k || '').split('/')) {
+      const i = part.indexOf(':');
+      if (i < 0) continue;
+      let enc;
+      try { enc = b64u(part.slice(i + 1)); } catch (e) { continue; }
+      if (enc.length !== 16 && enc.length !== 32) continue;
+      const dec = await ecb(sk, enc);
+      const attr = await decAttr(n.a, dec.length === 32 ? halfXor(dec) : dec);
+      if (attr && attr.n) return String(attr.n);
+    }
+    return null;
+  };
+  const rootName = root ? await nodeName(root) : null;
+  const names = [];
+  for (const n of nodes.slice(0, 80)) {
+    if (n === root) continue;
+    const nm = await nodeName(n);
+    if (nm && !names.includes(nm)) names.push(nm);
+    if (names.length >= 40) break;
+  }
+  if (!rootName && !names.length && nodes.length) return {s: 'badkey', fc: files.length, z: size};
+  return {s: 'online', n: rootName, fc: files.length, z: size, N: names};
+}
+const EXT_CAT = {};
+Object.entries({video: 'mp4 mkv avi mov wmv m4v webm ts flv mpg mpeg 3gp vob m2ts', audio: 'mp3 flac wav m4a aac ogg opus wma alac aiff aif ape mid midi', doc: 'pdf epub mobi azw azw3 doc docx odt rtf txt ppt pptx xls xlsx csv cbz cbr djvu', archive: 'zip rar 7z tar gz tgz bz2 xz', software: 'exe msi apk xapk dmg pkg iso img appimage deb rpm jar', image: 'jpg jpeg png gif webp bmp tif tiff heic psd cr2 nef arw'}).forEach(([c, l]) => l.split(' ').forEach(e => EXT_CAT[e] = c));
+const extOf = n => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(String(n || '').trim()); return m ? m[1].toLowerCase() : ''; };
+function catOfNames(list) {
+  const c = {};
+  list.forEach(n => { const k = EXT_CAT[extOf(n)]; if (k) c[k] = (c[k] || 0) + 1; });
+  const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : null;
+}
+function applyLive(d, r) {
+  const o = Object.assign({}, d, {_live: true, s: r.s});
+  if (r.n) o.n = r.n;
+  if (r.z) o.z = r.z;
+  if (r.fc != null) o.fc = r.fc;
+  if (r.N && r.N.length) {
+    o.N = r.N;
+    const ex = {};
+    r.N.forEach(n => { const e = extOf(n); if (e) ex[e] = (ex[e] || 0) + 1; });
+    o.E = Object.entries(ex).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  }
+  const cat = d.t === 'file' ? EXT_CAT[extOf(o.n)] : (r.N ? catOfNames(r.N) : null);
+  if (cat) o.c = cat;
+  return o;
+}
+// Gleicher Jugendschutzfilter wie im Crawler (für erst jetzt sichtbare Dateinamen)
+const ADULT_PARTS = ['porn', 'hentai', 'onlyfans', 'nsfw', 'fansly', 'chaturbate', 'stripchat', 'xvideos', 'xhamster', 'brazzers', 'camgirl', 'nacktbild', 'nacktfoto', 'sexvideo', 'sextape', 'nopor', 'rule34'];
+const ADULT_WORDS = new Set(['xxx', 'r18', '18plus']);
+const ADULT_WEAK = new Set(['sex', 'sexo', 'seks', 'nude', 'nudes', 'naked', 'nudity', 'nackt', 'nackte', 'erotic', 'erotica', 'erotik', 'erotico', 'boobs', 'tits', 'titties', 'pussy', 'milf', 'fetish', 'bdsm', 'blowjob', 'handjob', 'anal', 'cumshot', 'creampie', 'gangbang', 'threesome', 'desnuda', 'desnudas', 'desnudo', 'pelada', 'peladas', 'lewd']);
+const YOUTH = new Set(['teen', 'teens', 'teenager', 'young', 'child', 'children', 'kid', 'kids', 'minor', 'minors', 'underage', 'school', 'schoolgirl', 'schoolboy', 'girl', 'girls', 'boy', 'boys', 'baby', 'jung', 'kinder', 'kind', 'schuler', 'schulerin', 'madchen', 'junge']);
+function looksAdult(main, extra) {
+  const all = fold([...main, ...extra].join(' '));
+  if (ADULT_PARTS.some(p => all.includes(p)) || all.includes('18+') || all.includes('+18')) return true;
+  const wAll = new Set(all.match(/[\p{L}\p{N}]+/gu) || []);
+  if ([...wAll].some(w => ADULT_WORDS.has(w))) return true;
+  const wMain = (fold(main.join(' ')).match(/[\p{L}\p{N}]+/gu) || []).filter(w => ADULT_WEAK.has(w));
+  const weak = new Set(wMain);
+  return weak.size >= 2 || (weak.size > 0 && [...wAll].some(w => YOUTH.has(w)));
+}
+const liveQueue = [];
+let liveBusy = false;
+function needsLive(d) {
+  return d.h === 'mega' && d.k && !d._live && (!d.s || d.s === 'unknown' || (!d.n && d.s === 'online'));
+}
+function enqueueLive(d, el) {
+  const c = liveCache[d.i];
+  if (c && Date.now() - c.at < LIVE_TTL) {
+    if (c.r && looksAdult([c.r.n || '', d.T || '', d.x || ''], c.r.N || [])) { el.remove(); return; }
+    if (c.r) el.replaceWith(card(applyLive(d, c.r)));
+    return;
+  }
+  const sub = el.querySelector('.sub');
+  if (sub) { const p = document.createElement('span'); p.className = 'chk'; p.textContent = ' · wird geprüft …'; sub.appendChild(p); }
+  liveQueue.push([d, el]);
+  if (!liveBusy) runLive();
+}
+async function runLive() {
+  liveBusy = true;
+  while (liveQueue.length) {
+    const [d, el] = liveQueue.shift();
+    if (!el.isConnected) continue;
+    let r = null;
+    try { r = await liveCheck(d); } catch (e) { r = undefined; }
+    if (r !== undefined) { liveCache[d.i] = {at: Date.now(), r}; saveLive(); }
+    if (r && looksAdult([r.n || '', d.T || '', d.x || ''], r.N || [])) {
+      hidden.add(d.i);
+      if (el.isConnected) el.remove();
+      continue;
+    }
+    if (el.isConnected) {
+      if (r) el.replaceWith(card(applyLive(d, r)));
+      else { const p = el.querySelector('.chk'); if (p) p.remove(); }
+    }
+    await new Promise(res => setTimeout(res, 250));
+  }
+  liveBusy = false;
 }
 
 // ---------- Karten ----------
