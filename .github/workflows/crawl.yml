@@ -4,29 +4,95 @@ on:
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "crawl = suchen und veröffentlichen, deploy = nur Seite neu veröffentlichen"
+        type: choice
+        default: crawl
+        options: [crawl, deploy]
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "index3.html"
+      - "linkfinder.html"
+      - "manifest.webmanifest"
+      - "*.png"
+      - "icon.svg"
+      - "searchindex.py"
+      - "common.py"
+      - "blocklist.txt"
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+  actions: read
 
 concurrency:
-  group: crawler
+  group: megasearch
   cancel-in-progress: false
 
 jobs:
-  crawl:
+  run:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      MODE: ${{ github.event_name == 'push' && 'deploy' || inputs.mode || 'crawl' }}
+      MEGA_OUT: out
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install requests pycryptodome
-      - run: python crawler.py
-      - name: Index speichern
+
+      - name: Pakete installieren
+        run: pip install --quiet requests pycryptodome
+
+      - name: Bisherigen Index laden (Zweig megadata)
         run: |
-          git config user.name "megasearch-bot"
-          git config user.email "megasearch-bot@users.noreply.github.com"
-          git add data
-          git diff --cached --quiet || git commit -m "Index aktualisiert"
-          git push
+          mkdir -p out
+          if git fetch --quiet --depth=1 origin megadata; then
+            git archive FETCH_HEAD | tar -x -C out
+            echo "Index geladen: $(du -sh out | cut -f1)"
+          else
+            echo "Noch kein Index – erster Lauf"
+          fi
+
+      - name: Crawlen
+        if: env.MODE == 'crawl'
+        run: python crawler.py --mode crawl
+
+      - name: Index speichern (Zweig megadata)
+        if: env.MODE == 'crawl'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          rm -rf .git
+          git init --quiet -b megadata
+          git add -A
+          git -c user.name="megasearch-bot" -c user.email="megasearch-bot@users.noreply.github.com" commit --quiet -m "Index $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push --quiet --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" megadata
+          rm -rf .git
+
+      - name: Suchseite bauen
+        run: python searchindex.py --state out --out _site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Veröffentlichen (GitHub Pages)
+        id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Hinweis
+        if: steps.deploy.outcome != 'success'
+        run: |
+          echo "::warning::Die Suchseite konnte nicht veröffentlicht werden. Einmalig nötig: Settings → Pages → Source: 'GitHub Actions'. Bis dahin nutzt die Seite den eingeschränkten Modus."
