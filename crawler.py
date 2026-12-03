@@ -346,7 +346,7 @@ class SlowDown(Exception):
 
 
 class CommonCrawl:
-    PATTERN = ["wet", "wet", "wat"]
+    PATTERN = ["wat", "wat", "wat", "wet"]  # WAT (Links) bringt im Test ~3x mehr Treffer pro Sekunde
 
     def __init__(self, state, index, on_page):
         self.state = state
@@ -398,7 +398,7 @@ class CommonCrawl:
         return self.paths[key]
 
     def next_task(self, cid):
-        """Nächste Archivdatei (abwechselnd 2x WET, 1x WAT)."""
+        """Nächste Archivdatei (3x WAT, 1x WET)."""
         with self.lock:
             st = self.state.setdefault("crawls", {}).setdefault(cid, {"wet": 0, "wat": 0, "files": 0, "turn": 0})
             kind = self.PATTERN[st["turn"] % len(self.PATTERN)]
@@ -625,7 +625,8 @@ class TempError(Exception):
 
 
 OFFLINE_CODES = {-8, -9, -11, -16}
-TEMP_CODES = {-3, -4, -6, -18, -19}
+GLOBAL_TEMP_CODES = {-3, -4}        # MEGA bittet, langsamer zu machen
+ENTRY_TEMP_CODES = {-6, -18, -19}   # nur dieser Link gerade nicht abrufbar
 
 
 class Mega:
@@ -641,14 +642,14 @@ class Mega:
                                   headers={"Content-Type": "application/json"})
         except requests.RequestException as exc:
             raise TempError(type(exc).__name__)
-        if r.status_code in (429, 500, 502, 503, 504, 509):
-            raise TempError(str(r.status_code))
+        if r.status_code in (402, 429, 500, 502, 503, 504, 509):
+            raise TempError(f"HTTP {r.status_code}")
         r.raise_for_status()
         res = r.json()
         if isinstance(res, list):
             res = res[0] if res else -9
-        if isinstance(res, int) and res in TEMP_CODES:
-            raise TempError(str(res))
+        if isinstance(res, int) and res in GLOBAL_TEMP_CODES:
+            raise TempError(f"MEGA {res}")
         return res
 
     def check(self, e):
@@ -744,34 +745,52 @@ def run_mega(index, deadline, stats):
     fresh = sorted((e for e in todo if not e.get("checked")), key=lambda e: e.get("found", ""), reverse=True)
     old = sorted((e for e in todo if e.get("checked")), key=lambda e: e.get("checked", ""))
     todo = (fresh + old)[:MAX_API_CHECKS]
+    stats["queue"] = len(todo)
     api = Mega()
-    temp_streak = 0
+    reasons = Counter()
+    pause = 1.0          # Abstand zwischen Abfragen, wird bei Bremsen größer
+    failed_in_row = 0    # Links, die trotz Wartens nicht abgefragt werden konnten
     for e in todo:
         if time.time() > deadline:
             break
-        for attempt in range(3):
+        done = False
+        for attempt in range(4):
             try:
                 res = api.check(e)
                 stats[res] = stats.get(res, 0) + 1
-                temp_streak = 0
+                done = True
                 break
             except TempError as exc:
-                temp_streak += 1
+                reasons[str(exc)] += 1
                 stats["retries"] += 1
-                time.sleep(min(2 ** (attempt + 1), 20))
+                if sum(reasons.values()) <= 10:
+                    log("MEGA bremst:", exc, "– warte")
+                pause = min(pause * 1.5, 6.0)
+                wait_s = min(4 * 3 ** attempt, 60)
+                if time.time() + wait_s > deadline:
+                    break
+                time.sleep(wait_s)
             except Exception as exc:
                 stats["errors"] += 1
                 e["checked"] = C.now_iso()
-                log("MEGA-Fehler", e["id"], type(exc).__name__)
+                reasons[type(exc).__name__] += 1
+                log("MEGA-Fehler", e["id"], type(exc).__name__, str(exc)[:120])
+                done = True
                 break
-        stats["checked"] += 1
-        if C.entry_blocked(e, index.blocklist):
-            index.items.pop(e["k"], None)
-            index.dropped += 1
-        if temp_streak >= 8:
-            log("MEGA-API bremst – Prüfungen für diesen Lauf beendet")
-            break
-        time.sleep(0.3)
+        if done:
+            stats["checked"] += 1
+            failed_in_row = 0
+            pause = max(1.0, pause * 0.9)
+            if C.entry_blocked(e, index.blocklist):
+                index.items.pop(e["k"], None)
+                index.dropped += 1
+        else:
+            failed_in_row += 1
+            if failed_in_row >= 3:
+                log("MEGA-API bremst dauerhaft – Prüfungen für diesen Lauf beendet")
+                break
+        time.sleep(pause)
+    stats["reasons"] = dict(reasons)
 
 
 # ==========================================================================

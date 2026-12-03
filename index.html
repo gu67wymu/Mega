@@ -273,6 +273,7 @@ async function execute() {
   const q = $('q').value.trim();
   terms = [...new Set(toks(q))].slice(0, 8);
   fuzzy = false;
+  if (terms.length) setStatus('Suche …');
   let scores = null;
   if (terms.length) {
     if (IDX.mode === 'full') {
