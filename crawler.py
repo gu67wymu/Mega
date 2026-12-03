@@ -68,7 +68,8 @@ CC_WORKERS = env_int("CC_WORKERS", 3)
 CC_MAX_FILES = env_int("CC_MAX_FILES", 250)          # Rücksicht auf Common Crawl
 CC_OLDER_SHARE = 0.25                                # Anteil älterer Crawls
 SITE_WORKERS = env_int("SITE_WORKERS", 8)
-MAX_API_CHECKS = env_int("MAX_API_CHECKS", 2000)
+MAX_API_CHECKS = env_int("MAX_API_CHECKS", 6000)
+FILE_BATCH = env_int("FILE_BATCH", 20)              # Datei-Links je MEGA-Anfrage
 MAX_ENTRIES = env_int("MAX_ENTRIES", 200000)
 CC_INDEX = os.environ.get("CC_INDEX", "https://index.commoncrawl.org/collinfo.json")
 CC_DATA = os.environ.get("CC_DATA", "https://data.commoncrawl.org/")
@@ -401,14 +402,15 @@ class CommonCrawl:
         """Nächste Archivdatei (3x WAT, 1x WET)."""
         with self.lock:
             st = self.state.setdefault("crawls", {}).setdefault(cid, {"wet": 0, "wat": 0, "files": 0, "turn": 0})
-            kind = self.PATTERN[st["turn"] % len(self.PATTERN)]
-            st["turn"] += 1
-            files = self.file_list(cid, kind)
-            if st[kind] >= len(files):
-                return None
-            path = files[st[kind]]
-            st[kind] += 1
-            return kind, path
+            for _ in range(len(self.PATTERN)):   # ist eine Sorte aufgebraucht, die andere nehmen
+                kind = self.PATTERN[st["turn"] % len(self.PATTERN)]
+                st["turn"] += 1
+                files = self.file_list(cid, kind)
+                if st[kind] < len(files):
+                    path = files[st[kind]]
+                    st[kind] += 1
+                    return kind, path
+            return None
 
     # ---- Datei lesen ----
     def scan_file(self, kind, path):
@@ -624,9 +626,11 @@ class TempError(Exception):
     pass
 
 
-OFFLINE_CODES = {-8, -9, -11, -16}
+# -6 bei öffentlichen Links: Konto wegen Verstoß gegen MEGAs Regeln gesperrt
+# (MEGA-SDK: "Terms of Service breached") – der Link ist dauerhaft tot.
+OFFLINE_CODES = {-6, -8, -9, -11, -16}
 GLOBAL_TEMP_CODES = {-3, -4}        # MEGA bittet, langsamer zu machen
-ENTRY_TEMP_CODES = {-6, -18, -19}   # nur dieser Link gerade nicht abrufbar
+ENTRY_TEMP_CODES = {-18, -19}       # nur dieser Link gerade nicht abrufbar
 
 
 class Mega:
@@ -634,11 +638,12 @@ class Mega:
         self.session = new_session()
         self.seq = random.randint(1, 1 << 30)
 
-    def call(self, payload, folder=None):
+    def post(self, payloads, folder=None):
+        """Eine Anfrage mit einem oder mehreren Befehlen; Antwort roh (Liste oder Fehlerzahl)."""
         self.seq += 1
         url = f"{MEGA_API}?id={self.seq}" + (f"&n={folder}" if folder else "")
         try:
-            r = self.session.post(url, data=json.dumps([payload]), timeout=40,
+            r = self.session.post(url, data=json.dumps(payloads), timeout=60,
                                   headers={"Content-Type": "application/json"})
         except requests.RequestException as exc:
             raise TempError(type(exc).__name__)
@@ -646,29 +651,72 @@ class Mega:
             raise TempError(f"HTTP {r.status_code}")
         r.raise_for_status()
         res = r.json()
+        if isinstance(res, int) and res in GLOBAL_TEMP_CODES:
+            raise TempError(f"MEGA {res}")
+        return res
+
+    def call(self, payload, folder=None):
+        res = self.post([payload], folder)
         if isinstance(res, list):
             res = res[0] if res else -9
         if isinstance(res, int) and res in GLOBAL_TEMP_CODES:
             raise TempError(f"MEGA {res}")
         return res
 
+    def check_files(self, entries, finish):
+        """Prüft viele Datei-Links mit einer einzigen Anfrage (MEGA erlaubt Befehlslisten).
+        Gibt die Links zurück, für die MEGA "später nochmal" gemeldet hat."""
+        res = self.post([{"a": "g", "p": e["id"]} for e in entries])
+        if not (isinstance(res, list) and len(res) == len(entries)):
+            if len(entries) > 1:          # Bündel abgelehnt – dann einzeln
+                retry = []
+                for e in entries:
+                    try:
+                        self._finish_file(e, self.call({"a": "g", "p": e["id"]}), finish)
+                    except TempError:
+                        retry.append(e)
+                    time.sleep(0.5)
+                return retry
+            res = [res[0] if isinstance(res, list) and res else res if isinstance(res, int) else -9]
+        retry = []
+        for e, r in zip(entries, res):
+            if isinstance(r, int) and r in GLOBAL_TEMP_CODES:
+                retry.append(e)
+            else:
+                self._finish_file(e, r, finish)
+        return retry
+
+    def _finish_file(self, e, res, finish):
+        try:
+            finish(e, self.apply_file(e, res, C.now_iso()))
+        except Exception as exc:
+            log("MEGA-Fehler", e["id"], type(exc).__name__, str(exc)[:120])
+            e["checked"] = C.now_iso()
+            finish(e, "errors")
+
+    def apply_file(self, e, res, ts):
+        if isinstance(res, int):
+            return self._offline(e, res, ts)
+        if not isinstance(res, dict):
+            return self._offline(e, -2, ts)
+        key = b64d(e["key"])
+        e["size"] = res.get("s")
+        name = None
+        if AES and len(key) == 32 and res.get("at"):
+            attr = dec_attr(res["at"], file_aes_key(key))
+            name = attr.get("n") if attr else None
+        if AES and not name:
+            return self._badkey(e, ts)
+        if name:
+            e["name"] = str(name)[:200]
+            e["cat"] = C.cat_of_name(e["name"])
+        return self._online(e, ts)
+
     def check(self, e):
         key = b64d(e["key"])
         ts = C.now_iso()
         if e["t"] == "file":
-            res = self.call({"a": "g", "p": e["id"]})
-            if isinstance(res, int):
-                return self._offline(e, res, ts)
-            e["size"] = res.get("s")
-            name = None
-            if AES and len(key) == 32 and res.get("at"):
-                attr = dec_attr(res["at"], file_aes_key(key))
-                name = attr.get("n") if attr else None
-            if AES and not name:
-                return self._badkey(e, ts)
-            if name:
-                e["name"] = str(name)[:200]
-                e["cat"] = C.cat_of_name(e["name"])
+            return self.apply_file(e, self.call({"a": "g", "p": e["id"]}), ts)
         else:
             res = self.call({"a": "f", "c": 1, "ca": 1, "r": 1}, folder=e["id"])
             if isinstance(res, int):
@@ -704,8 +752,13 @@ class Mega:
                 e["names"] = names
                 e["exts"] = C.ext_summary(file_names)
                 e["cat"] = C.cat_of_names(file_names) if file_names else C.guess_cat(e.get("name"), e.get("ctx"))
+        return self._online(e, ts)
+
+    @staticmethod
+    def _online(e, ts):
         e["status"] = "online"
         e.pop("off_since", None)
+        e.pop("err", None)
         e["checked"] = ts
         return "online"
 
@@ -746,20 +799,44 @@ def run_mega(index, deadline, stats):
     old = sorted((e for e in todo if e.get("checked")), key=lambda e: e.get("checked", ""))
     todo = (fresh + old)[:MAX_API_CHECKS]
     stats["queue"] = len(todo)
+    # Arbeitspakete: Datei-Links gebündelt (eine Anfrage für viele), Ordner einzeln
+    units, batch = [], []
+    for e in todo:
+        if e["t"] == "file":
+            batch.append(e)
+            if len(batch) >= FILE_BATCH:
+                units.append(batch)
+                batch = []
+        else:
+            units.append([e])
+    if batch:
+        units.append(batch)
+
+    def finish(e, res):
+        stats[res] = stats.get(res, 0) + 1
+        stats["checked"] += 1
+        if C.entry_blocked(e, index.blocklist):
+            index.items.pop(e["k"], None)
+            index.dropped += 1
+
     api = Mega()
     reasons = Counter()
-    pause = 1.0          # Abstand zwischen Abfragen, wird bei Bremsen größer
-    failed_in_row = 0    # Links, die trotz Wartens nicht abgefragt werden konnten
-    for e in todo:
+    pause = 1.0          # Abstand zwischen Anfragen, wird bei Bremsen größer
+    failed_in_row = 0    # Pakete, die trotz Wartens gar nicht abgefragt werden konnten
+    for unit in units:
         if time.time() > deadline:
             break
-        done = False
+        pending = list(unit)
         for attempt in range(4):
             try:
-                res = api.check(e)
-                stats[res] = stats.get(res, 0) + 1
-                done = True
-                break
+                if pending[0]["t"] == "file":
+                    pending = api.check_files(pending, finish)
+                else:
+                    finish(pending[0], api.check(pending[0]))
+                    pending = []
+                if not pending:
+                    break
+                raise TempError("MEGA -3 (einzelne Links)")
             except TempError as exc:
                 reasons[str(exc)] += 1
                 stats["retries"] += 1
@@ -771,24 +848,21 @@ def run_mega(index, deadline, stats):
                     break
                 time.sleep(wait_s)
             except Exception as exc:
-                stats["errors"] += 1
-                e["checked"] = C.now_iso()
                 reasons[type(exc).__name__] += 1
-                log("MEGA-Fehler", e["id"], type(exc).__name__, str(exc)[:120])
-                done = True
+                log("MEGA-Fehler", pending[0]["id"], type(exc).__name__, str(exc)[:120])
+                for e in pending:
+                    e["checked"] = C.now_iso()
+                    finish(e, "errors")
+                pending = []
                 break
-        if done:
-            stats["checked"] += 1
-            failed_in_row = 0
-            pause = max(1.0, pause * 0.9)
-            if C.entry_blocked(e, index.blocklist):
-                index.items.pop(e["k"], None)
-                index.dropped += 1
-        else:
+        if pending and len(pending) == len(unit):
             failed_in_row += 1
             if failed_in_row >= 3:
                 log("MEGA-API bremst dauerhaft – Prüfungen für diesen Lauf beendet")
                 break
+        else:
+            failed_in_row = 0
+            pause = max(1.0, pause * 0.9)
         time.sleep(pause)
     stats["reasons"] = dict(reasons)
 
