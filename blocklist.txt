@@ -5,3 +5,14 @@
 #   - eine Website (alle Links, die dort gefunden wurden), z. B.             beispiel-forum.de
 #   - ein Wort oder Ausdruck im Namen/Umfeld, z. B.                         spam angebot
 # Zeilen mit # sind Kommentare.
+
+# Extremistische Propaganda – nie aufnehmen
+gazwah.net
+
+# Websites mit Spielen/Inhalten für Erwachsene
+f95zone.to
+f95zone.to.it
+virdate.net
+androidadult.com
+18adultgames.com
+gamingpleasure.com

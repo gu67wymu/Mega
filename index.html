@@ -595,7 +595,7 @@ function applyLive(d, r) {
   return o;
 }
 // Gleicher Jugendschutzfilter wie im Crawler (für erst jetzt sichtbare Dateinamen)
-const ADULT_PARTS = ['porn', 'hentai', 'onlyfans', 'nsfw', 'fansly', 'chaturbate', 'stripchat', 'xvideos', 'xhamster', 'brazzers', 'camgirl', 'nacktbild', 'nacktfoto', 'sexvideo', 'sextape', 'nopor', 'rule34'];
+const ADULT_PARTS = ['porn', 'hentai', 'onlyfans', 'nsfw', 'fansly', 'chaturbate', 'stripchat', 'xvideos', 'xhamster', 'brazzers', 'camgirl', 'nacktbild', 'nacktfoto', 'sexvideo', 'sextape', 'nopor', 'rule34', 'adult game', 'adultgame', '18adult', '[adult]', 'milfzone', 'f95zone', 'masturbat'];
 const ADULT_WORDS = new Set(['xxx', 'r18', '18plus']);
 const ADULT_WEAK = new Set(['sex', 'sexo', 'seks', 'nude', 'nudes', 'naked', 'nudity', 'nackt', 'nackte', 'erotic', 'erotica', 'erotik', 'erotico', 'boobs', 'tits', 'titties', 'pussy', 'milf', 'fetish', 'bdsm', 'blowjob', 'handjob', 'anal', 'cumshot', 'creampie', 'gangbang', 'threesome', 'desnuda', 'desnudas', 'desnudo', 'pelada', 'peladas', 'lewd']);
 const YOUTH = new Set(['teen', 'teens', 'teenager', 'young', 'child', 'children', 'kid', 'kids', 'minor', 'minors', 'underage', 'school', 'schoolgirl', 'schoolboy', 'girl', 'girls', 'boy', 'boys', 'baby', 'jung', 'kinder', 'kind', 'schuler', 'schulerin', 'madchen', 'junge']);
@@ -848,8 +848,10 @@ async function loadStats() {
     const cap = document.createElement('p'); cap.textContent = 'Links im Index über die letzten ' + h.length + ' Läufe'; box.appendChild(cap);
   }
   const p = document.createElement('p');
-  const cc = s.cc || {}, mg = s.mega || {}, rv = s.revisit || {};
-  p.textContent = `Letzter Lauf ${fmtDateTime(s.run)}: ${nf(cc.files)} Archivdateien von Common Crawl (${nf(cc.pages)} Seiten, ${nf(cc.links)} Links), ${nf(rv.pages)} Fundseiten live besucht, ${nf(mg.checked)} Links bei MEGA geprüft (${nf(mg.online)} online, ${nf(mg.offline)} offline).`;
+  const cc = s.cc || {}, mg = s.mega || {}, rv = s.revisit || {}, dp = s.deep || {};
+  p.textContent = `Letzter Lauf ${fmtDateTime(s.run)}: ${nf(cc.files)} Archivdateien von Common Crawl (${nf(cc.pages)} Seiten, ${nf(cc.links)} Links)` +
+    (dp.pages ? `, ${nf(dp.pages)} Seiten von ${nf(dp.hosts)} ergiebigen Websites gezielt im Archiv gelesen (${nf(dp.links)} Links)` : '') +
+    `, ${nf(rv.pages)} Fundseiten live besucht, ${nf(mg.checked)} Links bei MEGA geprüft (${nf(mg.online)} online, ${nf(mg.offline)} offline).`;
   box.appendChild(p);
 }
 

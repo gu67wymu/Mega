@@ -64,7 +64,7 @@ STATE = os.path.join(OUT, "state")
 TIME_BUDGET = env_int("TIME_BUDGET", 50 * 60)        # Gesamtzeit je Lauf
 CC_BUDGET = env_int("CC_BUDGET", 23 * 60)            # davon Common Crawl
 DEEP_BUDGET = env_int("DEEP_BUDGET", 5 * 60)         # ergiebige Websites im Archiv
-REVISIT_BUDGET = env_int("REVISIT_BUDGET", 8 * 60)   # Fundseiten erneut besuchen
+REVISIT_BUDGET = env_int("REVISIT_BUDGET", 12 * 60)  # Fundseiten erneut besuchen (ergiebigste Quelle)
 SEED_BUDGET = env_int("SEED_BUDGET", 2 * 60)         # seeds.txt
 MEGA_BUDGET = env_int("MEGA_BUDGET", 9 * 60)         # MEGA-Prüfungen
 CC_WORKERS = env_int("CC_WORKERS", 3)
@@ -633,6 +633,8 @@ class Archive:
         for h, sc in score.most_common():
             if sc < DEEP_MIN_SCORE or ":" in h or any(h == b or h.endswith("." + b) for b in BIG_SITES):
                 continue
+            if self.pages.blocked(h):
+                continue
             info = self.pages.hosts.get(h) or {}
             if info.get("deep_poor") or C.age_days(info.get("deep")) < 21:
                 continue
@@ -1048,14 +1050,23 @@ def run_mega(index, deadline, stats):
 class Pages:
     """Merkt sich Seiten mit Links (zum erneuten Besuch) und ergiebige Websites."""
 
-    def __init__(self):
+    def __init__(self, blocklist=None):
+        self.blocklist = blocklist
         self.pages = C.read_json(os.path.join(STATE, "pages.json"), {}) or {}
         self.hosts = C.read_json(os.path.join(STATE, "hosts.json"), {}) or {}
         self.lock = threading.Lock()
+        if blocklist and blocklist.domains:          # gesperrte Websites nie wieder besuchen
+            for url in [u for u in self.pages if self.blocked(urlparse(u).netloc)]:
+                del self.pages[url]
+            for h in [h for h in self.hosts if self.blocked(h)]:
+                del self.hosts[h]
+
+    def blocked(self, host):
+        return bool(self.blocklist and self.blocklist.blocks_host(host))
 
     def add(self, url, n):
         host = urlparse(url).netloc.lower().removeprefix("www.")
-        if not host:
+        if not host or self.blocked(host):
             return
         with self.lock:
             p = self.pages.setdefault(url, {"n": 0, "found": C.now_iso()})
@@ -1136,9 +1147,12 @@ def main():
     blocklist = C.Blocklist(os.path.join(ROOT, "blocklist.txt"))
     index = Index(blocklist)
     index.load()
+    early = index.purge()          # Gesperrtes sofort entfernen, bevor irgendetwas davon ausgeht
+    if early:
+        log(f"{early} Einträge entfernt (Sperrliste, Jugendschutz oder lange tot)")
     before = len(index.items)
     cc_state = C.read_json(os.path.join(STATE, "cc.json"), {}) or {}
-    pages = Pages()
+    pages = Pages(blocklist)
     prev_stats = C.read_json(os.path.join(OUT, "stats.json"), {}) or {}
 
     stats = {
@@ -1206,7 +1220,7 @@ def main():
         "openable": openable,
         "online": sum(1 for e in items if e.get("status") == "online"),
         "added": index.added,
-        "removed": removed + index.dropped,
+        "removed": removed + index.dropped + early,
         "seconds": int(time.time() - t_start),
         "folders": sum(1 for e in items if e["t"] == "folder"),
     })

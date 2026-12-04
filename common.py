@@ -203,6 +203,7 @@ ADULT_STRONG_PARTS = (
     "porn", "hentai", "onlyfans", "nsfw", "fansly", "chaturbate", "stripchat",
     "xvideos", "xhamster", "brazzers", "camgirl", "nacktbild", "nacktfoto",
     "sexvideo", "sextape", "nopor", "rule34",
+    "adult game", "adultgame", "18adult", "[adult]", "milfzone", "f95zone", "masturbat",
 )
 ADULT_STRONG_WORDS = {"xxx", "r18", "18plus", "порно", "порнуха"}
 ADULT_WEAK_WORDS = {
@@ -267,6 +268,10 @@ class Blocklist:
                         self.words.add(fold(line))
         except FileNotFoundError:
             pass
+
+    def blocks_host(self, host):
+        host = (host or "").lower().removeprefix("www.")
+        return any(host == d or host.endswith("." + d) for d in self.domains)
 
     def blocks(self, e):
         if e.get("id") in self.ids:
