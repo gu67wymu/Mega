@@ -32,7 +32,9 @@ SPLIT_BYTES = 200_000
 LITE_MAX = 4000
 STATUS_CODE = {"online": 1, "offline": 2, "badkey": 3}
 ALPH = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
-SITE_FILES = ["index.html", "index3.html", "linkfinder.html", "manifest.webmanifest",
+# Dateien der Suchseite, die mit veröffentlicht werden
+SITE_FILES = ["index.html", "design.css", "grundlagen.js", "suche.js", "livecheck.js", "anzeige.js",
+              "index3.html", "linkfinder.html", "manifest.webmanifest",
               "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "404.html"]
 CAT_WORDS = {
     "video": "video videos film filme movie movies serie series",
@@ -173,9 +175,15 @@ def main():
     if os.path.isdir(args.out):
         shutil.rmtree(args.out)
     os.makedirs(os.path.join(args.out, "data"), exist_ok=True)
+    version = time.strftime("%Y%m%d%H%M%S", time.gmtime())
     for f in SITE_FILES:
         p = os.path.join(ROOT, f)
-        if os.path.exists(p):
+        if not os.path.exists(p):
+            continue
+        if f.endswith(".html"):     # ?v=__BUILD__ -> Versionsnummer, damit Browser neue Dateien laden
+            with open(p, encoding="utf-8") as src, open(os.path.join(args.out, f), "w", encoding="utf-8") as dst:
+                dst.write(src.read().replace("__BUILD__", version))
+        else:
             shutil.copy2(p, os.path.join(args.out, f))
     for f in ("stats.json", "lite.json"):
         p = os.path.join(args.state, f)
