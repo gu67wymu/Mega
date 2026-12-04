@@ -1,3 +1,10 @@
+# MegaSearch auf GitHub: Zeitplan und Schritte
+# ---------------------------------------------
+# Wann:   alle 6 Stunden automatisch (schedule), von Hand über "Run workflow",
+#         und nach jeder Änderung an der Suchseite (push – dann nur veröffentlichen).
+# Was:    1. Programme einrichten  2. letzten Stand aus Zweig "megadata" holen
+#         3. crawler.py  4. neuen Stand speichern  5. searchindex.py baut die Seite
+#         6. Seite auf GitHub Pages veröffentlichen
 name: MegaSearch Crawler
 
 on:
@@ -13,14 +20,13 @@ on:
   push:
     branches: [main]
     paths:
-      - "index.html"
-      - "index3.html"
-      - "linkfinder.html"
-      - "manifest.webmanifest"
+      - "*.html"
+      - "*.css"
+      - "*.js"
+      - "*.py"
       - "*.png"
-      - "icon.svg"
-      - "searchindex.py"
-      - "common.py"
+      - "*.svg"
+      - "manifest.webmanifest"
       - "blocklist.txt"
 
 permissions:
