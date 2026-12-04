@@ -37,7 +37,7 @@ import time
 from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from urllib import robotparser
-from urllib.parse import urljoin, urlparse, urldefrag, quote
+from urllib.parse import urljoin, urlparse, urldefrag
 
 import requests
 
@@ -74,13 +74,13 @@ SITE_WORKERS = env_int("SITE_WORKERS", 12)
 DEEP_HOSTS = env_int("DEEP_HOSTS", 15)               # Websites je Lauf im Archiv
 DEEP_PAGES = env_int("DEEP_PAGES", 120)              # Seiten je Website
 DEEP_WORKERS = env_int("DEEP_WORKERS", 6)
+DEEP_BLOCKS = env_int("DEEP_BLOCKS", 3)               # Index-Blöcke je Website (je ~3000 Einträge)
 DEEP_MIN_SCORE = env_int("DEEP_MIN_SCORE", 3)        # so viele brauchbare Links muss eine Website schon haben
 MAX_API_CHECKS = env_int("MAX_API_CHECKS", 6000)
 FILE_BATCH = env_int("FILE_BATCH", 20)              # Datei-Links je MEGA-Anfrage
 MAX_ENTRIES = env_int("MAX_ENTRIES", 200000)
 CC_INDEX = os.environ.get("CC_INDEX", "https://index.commoncrawl.org/collinfo.json")
 CC_DATA = os.environ.get("CC_DATA", "https://data.commoncrawl.org/")
-CC_CDX = os.environ.get("CC_CDX", "https://index.commoncrawl.org/")
 # Riesige Plattformen: gezieltes Nachschlagen bringt dort nichts
 BIG_SITES = {"reddit.com", "twitter.com", "x.com", "facebook.com", "youtube.com", "google.com", "github.com",
              "archive.org", "t.me", "telegram.me", "vk.com", "ok.ru", "pastebin.com", "wikipedia.org",
@@ -588,6 +588,12 @@ class CommonCrawl:
 # Archiv: ergiebige Websites gezielt im Common-Crawl-Index nachschlagen
 # ==========================================================================
 
+def surt_host(host):
+    """beispiel.blogspot.com -> com,blogspot,beispiel)/  (Schlüsselform des Common-Crawl-Index)"""
+    host = host.lower().split(":")[0].removeprefix("www.").strip(".")
+    return ",".join(reversed(host.split("."))) + ")/"
+
+
 def warc_html(data):
     """HTML-Text aus einem einzelnen (gzip-)WARC-Datensatz."""
     raw = gzip.decompress(data)
@@ -607,11 +613,16 @@ def warc_html(data):
 
 
 class Archive:
+    """Ergiebige Websites gezielt im Common-Crawl-Archiv durchsuchen. Statt des
+    oft überlasteten Index-Servers wird der Index selbst gelesen (cluster.idx +
+    cdx-Blöcke auf data.commoncrawl.org) – mit kleinen Range-Anfragen."""
+
     def __init__(self, cc, index, pages):
         self.cc = cc
         self.index = index
         self.pages = pages
         self.session = new_session()
+        self.sizes = {}
 
     def pick_hosts(self):
         """Websites mit den meisten brauchbaren (nicht toten) Links, die länger nicht dran waren."""
@@ -643,46 +654,100 @@ class Archive:
                 break
         return picked
 
-    def captures(self, cid, pattern):
-        url = f"{CC_CDX}{cid}-index?url={quote(pattern, safe='/*:.')}&output=json&limit=1500"
-        try:
-            r = self.cc._get(url, tries=3)
-        except FileNotFoundError:          # "No Captures found"
-            return []
-        out = []
-        for line in r.text.splitlines():
-            try:
-                j = json.loads(line)
-                if str(j.get("status")) != "200" or "html" not in (j.get("mime-detected") or j.get("mime") or ""):
-                    continue
-                out.append((j["url"], j["filename"], int(j["offset"]), int(j["length"])))
-            except (ValueError, KeyError, TypeError):
+    # ---- Index lesen ----
+    def _range(self, path, a, b):
+        r = self.session.get(CC_DATA + path, timeout=(20, 60), headers={"Range": f"bytes={a}-{b}"})
+        if r.status_code in (429, 500, 502, 503, 504):
+            raise SlowDown(f"HTTP {r.status_code}")
+        if r.status_code != 206:
+            raise ValueError(f"HTTP {r.status_code} {path}")
+        return r.content, r.headers.get("Content-Range", "")
+
+    @staticmethod
+    def idx(cid, name):
+        return f"cc-index/collections/{cid}/indexes/{name}"
+
+    def blocks(self, cid, prefix, max_blocks=DEEP_BLOCKS):
+        """Index-Blöcke, in denen Schlüssel mit diesem SURT-Anfang stehen (Binärsuche in cluster.idx)."""
+        path = self.idx(cid, "cluster.idx")
+        if cid not in self.sizes:
+            _, cr = self._range(path, 0, 0)
+            self.sizes[cid] = int(cr.rsplit("/", 1)[1])
+        size = self.sizes[cid]
+        lo, hi = 0, size
+        while hi - lo > 65536:
+            mid = (lo + hi) // 2
+            data, _ = self._range(path, mid, min(size - 1, mid + 8191))
+            lines = data.split(b"\n")
+            key = lines[1].split(b" ")[0].decode("utf-8", "replace") if len(lines) > 1 and lines[1] else None
+            if key is not None and key < prefix:
+                lo = mid
+            else:
+                hi = mid
+        data, _ = self._range(path, lo, min(size - 1, lo + 262143))
+        recs = []
+        for raw in data.split(b"\n")[(0 if lo == 0 else 1):]:
+            parts = raw.decode("utf-8", "replace").split("\t")
+            if len(parts) < 4:
                 continue
+            try:
+                recs.append((parts[0].split(" ")[0], parts[1], int(parts[2]), int(parts[3])))
+            except ValueError:
+                continue
+        start = -1
+        for i, rec in enumerate(recs):
+            if rec[0] < prefix:
+                start = i
+            else:
+                break
+        out = []
+        for i in range(max(0, start), len(recs)):
+            if i > start and not recs[i][0].startswith(prefix):
+                break
+            out.append(recs[i])
+            if len(out) >= max_blocks:
+                break
+        return out
+
+    def captures(self, cid, prefix):
+        out = []
+        for _, fname, off, length in self.blocks(cid, prefix):
+            raw, _ = self._range(self.idx(cid, fname), off, off + length - 1)
+            for line in gzip.decompress(raw).decode("utf-8", "replace").splitlines():
+                if not line.startswith(prefix):
+                    continue
+                try:
+                    j = json.loads(line[line.index("{"):])
+                    if str(j.get("status")) != "200" or "html" not in (j.get("mime-detected") or j.get("mime") or ""):
+                        continue
+                    out.append((j["url"], j["filename"], int(j["offset"]), int(j["length"])))
+                except (ValueError, KeyError, TypeError):
+                    continue
         return out
 
     def record(self, filename, offset, length):
-        r = self.session.get(CC_DATA + filename, timeout=(20, 60),
-                             headers={"Range": f"bytes={offset}-{offset + length - 1}"})
-        if r.status_code in (429, 503):
-            raise SlowDown(filename)
-        if r.status_code != 206:
-            raise ValueError(f"HTTP {r.status_code}")
-        return warc_html(r.content)
+        data, _ = self._range(filename, offset, offset + length - 1)
+        return warc_html(data)
 
     def dive(self, host, sections, cids, deadline, st):
         """Bis zu DEEP_PAGES archivierte Seiten einer Website nach Links durchsuchen."""
+        base = surt_host(host)
         top = [seg for seg, _ in sections.most_common(1) if seg]
-        patterns = [f"{host}/{top[0]}/*"] if top else []
-        patterns.append(f"{host}/*")
+        prefixes = [base + top[0].lower() + "/"] if top else []
+        prefixes.append(base)
         caps = {}
         for cid in cids[:2]:
-            for pat in patterns:
+            for pre in prefixes:
                 if time.time() > deadline or len(caps) >= DEEP_PAGES:
                     break
                 st["queries"] += 1
-                for u, fn, off, ln in self.captures(cid, pat):
+                try:
+                    found = self.captures(cid, pre)
+                except (ValueError, OSError) as exc:      # z. B. Index eines Crawls fehlt
+                    log("Archiv-Index", cid, type(exc).__name__, str(exc)[:80])
+                    continue
+                for u, fn, off, ln in found:
                     caps.setdefault(u, (fn, off, ln))
-                time.sleep(1.0)                       # Rücksicht auf den Index-Server
             if len(caps) >= DEEP_PAGES:
                 break
         cand = [(u, v) for u, v in caps.items() if u not in self.pages.pages and not SKIP_EXT.search(u)]
@@ -741,7 +806,7 @@ class Archive:
             try:
                 self.dive(host, sections, cids, deadline, st)
             except SlowDown:
-                log("Common-Crawl-Index überlastet – Archiv-Suche für diesen Lauf beendet")
+                log("Common Crawl überlastet – Archiv-Suche für diesen Lauf beendet")
                 break
             except Exception as exc:
                 st["errors"] += 1
@@ -1205,7 +1270,7 @@ def main():
             crawl_hosts(fetcher, index, seeds, sd_end, stats["seeds"], "seed", max_pages_per_host=25, on_found=pages.add)
 
         # 5) MEGA prüfen
-        mg_end = min(end, time.time() + MEGA_BUDGET)
+        mg_end = end                     # letzte Phase: nutzt die ganze restliche Zeit
         if AES is None:
             log("Hinweis: pycryptodome fehlt – Namen werden nicht entschlüsselt")
         log("== MEGA-Prüfung ==")
