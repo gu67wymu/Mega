@@ -1,6 +1,6 @@
 # MegaSearch auf GitHub: Zeitplan und Schritte
 # ---------------------------------------------
-# Wann:   alle 6 Stunden automatisch (schedule), von Hand über "Run workflow",
+# Wann:   jede Stunde automatisch (schedule), von Hand über "Run workflow",
 #         und nach jeder Änderung an der Suchseite (push – dann nur veröffentlichen).
 # Was:    1. Programme einrichten  2. letzten Stand aus Zweig "megadata" holen
 #         3. crawler.py  4. neuen Stand speichern  5. searchindex.py baut die Seite
@@ -9,7 +9,7 @@ name: MegaSearch Crawler
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -27,6 +27,7 @@ on:
       - "*.png"
       - "*.svg"
       - "manifest.webmanifest"
+      - "filter_woerter.txt"
       - "blocklist.txt"
 
 permissions:
@@ -42,7 +43,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 40
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
