@@ -75,6 +75,7 @@ class Index:
             if not e.get("cat") or e["cat"] == "other":
                 if not e.get("names"):
                     e["cat"] = C.guess_cat(e.get("ctx"), e.get("st"))
+            # FILTER: gesperrte oder nicht jugendfreie Links gar nicht erst aufnehmen
             if C.entry_blocked(e, self.blocklist):
                 if not new:
                     self.items.pop(k, None)
@@ -91,6 +92,7 @@ class Index:
         for k, e in list(self.items.items()):
             dead = e.get("status") in ("offline", "badkey") and C.age_days(e.get("off_since") or e.get("checked")) > 60
             stale_nokey = e["h"] == "mega" and not e.get("key") and C.age_days(e.get("seen")) > 180
+            # FILTER: beim Aufräumen alles entfernen, was der Filter (inzwischen) sperrt
             if dead or stale_nokey or C.entry_blocked(e, self.blocklist):
                 del self.items[k]
                 removed += 1

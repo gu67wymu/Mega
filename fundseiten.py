@@ -25,7 +25,8 @@ class Pages:
         self.pages = C.read_json(os.path.join(STATE, "pages.json"), {}) or {}
         self.hosts = C.read_json(os.path.join(STATE, "hosts.json"), {}) or {}
         self.lock = threading.Lock()
-        if blocklist and blocklist.domains:          # gesperrte Websites nie wieder besuchen
+        # FILTER: gesperrte Websites aus den gemerkten Fundseiten entfernen und nie wieder besuchen
+        if blocklist and blocklist.domains:
             for url in [u for u in self.pages if self.blocked(urlparse(u).netloc)]:
                 del self.pages[url]
             for h in [h for h in self.hosts if self.blocked(h)]:
@@ -36,6 +37,7 @@ class Pages:
 
     def add(self, url, n):
         host = urlparse(url).netloc.lower().removeprefix("www.")
+        # FILTER: Seiten gesperrter Websites nicht merken
         if not host or self.blocked(host):
             return
         with self.lock:

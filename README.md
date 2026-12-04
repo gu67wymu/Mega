@@ -10,7 +10,7 @@ Internet ──► Crawler ──► Zweig "megadata" ──► Suchindex ──
             (GitHub)     (alle Links)         (Stücke)      (GitHub Pages)
 ```
 
-Alle 6 Stunden startet auf GitHub automatisch der Crawler (`.github/workflows/crawl.yml`):
+Jede Stunde startet auf GitHub automatisch der Crawler (`.github/workflows/crawl.yml`):
 
 1. **Common Crawl** – durchsucht zufällige Dateien des freien Webarchivs (Milliarden Seiten) nach MEGA-Links.
 2. **Archiv** – schlägt Websites, auf denen schon viele Links gefunden wurden, gezielt im Common-Crawl-Archiv nach und lädt nur deren einzelne Seiten.
@@ -18,7 +18,7 @@ Alle 6 Stunden startet auf GitHub automatisch der Crawler (`.github/workflows/cr
 4. **seeds.txt** – eigene Startadressen.
 5. **MEGA-Prüfung** – holt für Links mit Schlüssel Name, Größe und Ordnerinhalt und prüft, ob sie noch online sind (bis zu 20 Links pro Anfrage). Links, deren Konto MEGA gesperrt hat, gelten als tot.
 
-Danach baut `searchindex.py` einen in kleine Stücke geteilten Suchindex. Die Suchseite lädt pro Suche nur die nötigen Stücke – deshalb bleibt sie auch mit sehr vielen Links am iPhone schnell. Links, die der Crawler noch nicht geprüft hat, fragt die Suchseite beim Anzeigen selbst bei MEGA ab.
+Danach baut `searchindex.py` einen in kleine Stücke geteilten Suchindex. Die Suchseite lädt pro Suche nur die nötigen Stücke – deshalb bleibt sie auch mit sehr vielen Links am iPhone schnell. Links, die der Crawler noch nicht geprüft hat, fragt die Suchseite beim Anzeigen selbst bei MEGA ab. Bei jedem Laden und mit dem Knopf „Weitere Links suchen“ liest die Suchseite außerdem selbst weitere archivierte Seiten der Websites, von denen die Treffer stammen; neue Funde werden im Browser gespeichert und über den Treffern gezeigt.
 
 Der Index liegt im Zweig `megadata` (wird bei jedem Lauf ersetzt, damit das Repo nicht wächst).
 
@@ -46,7 +46,7 @@ Jede Datei ist ein Bereich und erklärt oben in ein paar Sätzen, was sie macht.
 | [linkerkennung.py](linkerkennung.py) | erkennt MEGA- und drload-Links samt Schlüssel in Texten |
 | [texte.py](texte.py) | vereinfacht Texte und zerlegt sie in Wörter (genau wie die Suchseite) |
 | [kategorien.py](kategorien.py) | Dateiart aus der Endung: Video, Audio, Dokumente … |
-| [schutz.py](schutz.py) | Jugendschutz und Sperrliste |
+| [filter.py](filter.py) | **Filter:** Jugendschutz und Sperrliste. Jede Stelle, an der er greift, ist im Code mit „FILTER“ markiert |
 | [common.py](common.py) | Sammelstelle für alles oben, dazu Speichern und Zeitangaben |
 
 ### 3. Suchindex
@@ -64,6 +64,7 @@ Jede Datei ist ein Bereich und erklärt oben in ein paar Sätzen, was sie macht.
 | [grundlagen.js](grundlagen.js) | Zustand der Seite, Texte vereinfachen, Formatierung |
 | [suche.js](suche.js) | Index laden, suchen, Tippfehler korrigieren, sortieren |
 | [livecheck.js](livecheck.js) | ungeprüfte Links direkt bei MEGA prüfen |
+| [nachsuche.js](nachsuche.js) | „Weitere Links suchen“: bei jedem Laden und per Knopf selbst im Archiv weitersuchen |
 | [anzeige.js](anzeige.js) | Ergebniskarten, Filter, Statistik, Start der Seite |
 
 ### 5. Ohne Programmieren anpassbar
@@ -71,6 +72,7 @@ Jede Datei ist ein Bereich und erklärt oben in ein paar Sätzen, was sie macht.
 | Datei | Was sie macht |
 |---|---|
 | [seeds.txt](seeds.txt) | eigene Startadressen (konkrete Foren, Blogs, `https://t.me/s/KANAL`) |
+| [filter_woerter.txt](filter_woerter.txt) | Wörter für den Jugendschutz-Filter (gilt für Crawler und Suchseite) |
 | [blocklist.txt](blocklist.txt) | Websites, Wörter oder Links, die nie aufgenommen werden |
 | [.github/workflows/crawl.yml](.github/workflows/crawl.yml) | Zeitplan und Schritte auf GitHub |
 

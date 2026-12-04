@@ -1,0 +1,138 @@
+# ======================================================================
+#  FILTER-WÖRTER (Jugendschutz)
+# ======================================================================
+#  Diese Liste entscheidet, welche Links als "nicht jugendfrei" gelten
+#  und deshalb nie in MegaSearch auftauchen. Sie gilt für den Crawler
+#  (filter.py) UND für die Suchseite – es gibt nur diese eine Liste.
+#
+#  Geprüft werden: Name, Seitentitel, Text um den Link, Fundstelle und
+#  bei Ordnern die Dateinamen.
+#
+#  So bearbeitest du sie:
+#   - ein Begriff pro Zeile; Groß-/Kleinschreibung und Akzente sind egal
+#   - alles hinter # ist eine Erklärung und wird nicht gelesen
+#   - die Abschnitte "== name ==" bitte nicht umbenennen
+#   - nach dem Speichern auf GitHub gilt die Liste beim nächsten Lauf,
+#     die Suchseite übernimmt sie nach etwa einer Minute
+#
+#  Fehlt diese Datei, bricht der Crawler absichtlich ab:
+#  lieber gar nicht suchen als ungefiltert.
+# ======================================================================
+
+
+# Regel 1 – EINDEUTIGE WORTTEILE
+# Ein Treffer reicht – auch mitten in einem Wort:
+# "porn" trifft also auch "pornhub".
+== eindeutige-teile ==
+porn
+hentai
+onlyfans
+nsfw
+fansly
+chaturbate
+stripchat
+xvideos
+xhamster
+brazzers
+camgirl
+nacktbild
+nacktfoto
+sexvideo
+sextape
+nopor
+rule34
+adult game
+adultgame
+18adult
+[adult]
+milfzone
+f95zone
+masturbat
+18+
++18
+
+
+# Regel 2 – EINDEUTIGE GANZE WÖRTER
+# Ein Treffer reicht, aber nur als ganzes Wort
+# (als Wortteil gäbe es zu viele Fehltreffer).
+== eindeutige-woerter ==
+18plus
+r18
+xxx
+порно
+порнуха
+
+
+# Regel 3 – ZWEIDEUTIGE WÖRTER
+# Ein einzelnes reicht NICHT (z. B. "sex" in "Sex Education").
+# Aussortiert wird erst, wenn zwei verschiedene davon im Namen,
+# Titel oder Text vorkommen.
+== zweideutige-woerter ==
+anal
+bdsm
+blowjob
+boobs
+creampie
+cumshot
+desnuda
+desnudas
+desnudo
+erotic
+erotica
+erotico
+erotik
+fetish
+gangbang
+handjob
+lewd
+milf
+nackt
+nackte
+naked
+nude
+nudes
+nudity
+pelada
+peladas
+pussy
+seks
+sex
+sexo
+threesome
+tits
+titties
+голые
+секс
+эротика
+
+
+# Regel 4 – KINDER UND JUGENDLICHE
+# Ein zweideutiges Wort aus Regel 3 zusammen mit einem dieser Wörter
+# wird IMMER aussortiert. Diese Regel schützt Minderjährige.
+== kinder-jugend ==
+baby
+boy
+boys
+child
+children
+girl
+girls
+jung
+junge
+kid
+kids
+kind
+kinder
+madchen
+minor
+minors
+school
+schoolboy
+schoolgirl
+schuler
+schulerin
+teen
+teenager
+teens
+underage
+young

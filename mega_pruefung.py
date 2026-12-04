@@ -268,6 +268,7 @@ def run_mega(index, deadline, stats):
     def finish(e, res):
         stats[res] = stats.get(res, 0) + 1
         stats["checked"] += 1
+        # FILTER: jetzt sind Name und Dateiliste bekannt – noch einmal prüfen, sonst entfernen
         if C.entry_blocked(e, index.blocklist):
             index.items.pop(e["k"], None)
             index.dropped += 1

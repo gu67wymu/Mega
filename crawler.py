@@ -44,6 +44,8 @@ def main():
     t_start = time.time()
     end = t_start + TIME_BUDGET
     os.makedirs(STATE, exist_ok=True)
+    # FILTER: Sperrliste laden (die Wortliste lädt filter.py selbst)
+    blocklist = C.Blocklist(os.path.join(ROOT, "blocklist.txt"))
     index = Index(blocklist)
     index.load()
     early = index.purge()          # Gesperrtes sofort entfernen, bevor irgendetwas davon ausgeht

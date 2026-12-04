@@ -3,7 +3,7 @@ Gemeinsame Bausteine (für Crawler und Suchindex)
 ================================================
 
 Sammelstelle: Diese Datei bindet texte.py, linkerkennung.py, kategorien.py und
-schutz.py ein, damit alle anderen Teile alles einfach über "C.<name>" erreichen
+filter.py ein, damit alle anderen Teile alles einfach über "C.<name>" erreichen
 (z. B. C.find_links). Selbst enthält sie nur:
 
   now_iso, age_days       Zeitangaben
@@ -27,7 +27,9 @@ from kategorien import (  # noqa: F401 – weitergereicht
     CATS, EXT_CAT, EXT_RX, EXT_MENTION_RX, ext_of, cat_of_name, cat_of_names, guess_cat,
     ext_summary,
 )
-
+from filter import (  # noqa: F401 – weitergereicht
+    is_adult, Blocklist, entry_blocked,
+)
 
 # Alles, was andere Dateien über C.<name> benutzen dürfen:
 __all__ = [
@@ -35,7 +37,6 @@ __all__ = [
     "URL_RX", "KEY_LEN", "KEY_NEAR_RX", "KEYFRAG_RX", "clean_key", "key_near", "find_links",
     "entry_key", "link_url", "squash", "context_around", "CATS", "EXT_CAT", "EXT_RX",
     "EXT_MENTION_RX", "ext_of", "cat_of_name", "cat_of_names", "guess_cat", "ext_summary",
-    "ADULT_STRONG_PARTS", "ADULT_STRONG_WORDS", "ADULT_WEAK_WORDS", "YOUTH_WORDS",
     "is_adult", "Blocklist", "entry_blocked", "now_iso", "parse_iso", "age_days",
     "read_json", "write_json", "is_openable", "compact_doc",
 ]

@@ -4,7 +4,8 @@
    - Ergebniskarten: Name, Größe, Status, Fundstelle, Knöpfe
    - Filter: Ordner/Dateien, Kategorien, tote Links, Sortierung
    - Statistik "So wächst der Index"
-   - Start: Knöpfe verbinden, Index laden, erste Suche ausführen */
+   - Start: Knöpfe verbinden, Index laden, erste Suche ausführen,
+     danach eine kleine Runde Nachsuche (nachsuche.js) */
 
 // ---------- Karten ----------
 const ICONS = {
@@ -208,12 +209,14 @@ $('f').addEventListener('submit', e => { e.preventDefault(); clearTimeout(window
 $('q').addEventListener('input', () => { clearTimeout(window._t); window._t = setTimeout(execute, 250); });
 $('sort').addEventListener('change', () => { st.sort = $('sort').value; execute(); });
 $('more').addEventListener('click', () => showMore(run, false));
+$('digBtn').addEventListener('click', () => nachsuche(true));
 $('unhideWrap').hidden = !hidden.size;
 $('unhide').addEventListener('click', () => { hidden.clear(); try { localStorage.removeItem('msHidden'); } catch (e) {} $('unhideWrap').hidden = true; execute(); });
 toggle('optDead', 'dead'); toggle('optNokey', 'nokey');
 renderKinds(); renderCats(null);
 
 (async () => {
+  const filterLaden = loadFilterRules();          // FILTER: Wortliste filter_woerter.txt
   const pre = new URLSearchParams(location.search).get('q');
   if (pre) $('q').value = pre;
   try { IDX = await loadFull(); } catch (e) { IDX = null; }
@@ -227,6 +230,10 @@ renderKinds(); renderCats(null);
   }
   if (!IDX) { IDX = {mode: 'lite', n: 0, docs: []}; $('meta').textContent = 'Noch kein Index vorhanden.'; }
   else $('meta').textContent = nf(IDX.n) + ' Links im Index' + (IDX.updated ? ' · aktualisiert ' + fmtDateTime(IDX.updated) : '');
+  await filterLaden;
   await execute();
   loadStats();
+  await pruneFound();
+  renderFresh();
+  nachsuche(false);          // bei jedem Laden eine kleine Runde Nachsuche
 })();

@@ -3,8 +3,8 @@
    Links, die der Crawler noch nicht geprüft hat, fragt die Seite beim Anzeigen
    selbst bei MEGA ab – bis zu 20 auf einmal – und entschlüsselt mit dem
    Schlüssel aus dem Link Namen, Größe und Ordnerinhalt (wie mega_pruefung.py).
-   Ergebnisse merkt sich der Browser 2 Tage. Auch hier gilt der
-   Jugendschutzfilter wie in schutz.py. */
+   Ergebnisse merkt sich der Browser 2 Tage. Auch hier gilt der FILTER:
+   dieselbe Wortliste filter_woerter.txt und dieselben Regeln wie filter.py. */
 
 // ---------- Live-Prüfung bei MEGA (direkt im Browser) ----------
 // Links, die der Crawler noch nicht prüfen konnte, werden beim Anzeigen
@@ -144,23 +144,43 @@ function applyLive(d, r) {
   if (cat) o.c = cat;
   return o;
 }
-// Gleicher Jugendschutzfilter wie im Crawler (für erst jetzt sichtbare Dateinamen)
-const ADULT_PARTS = ['porn', 'hentai', 'onlyfans', 'nsfw', 'fansly', 'chaturbate', 'stripchat', 'xvideos', 'xhamster', 'brazzers', 'camgirl', 'nacktbild', 'nacktfoto', 'sexvideo', 'sextape', 'nopor', 'rule34', 'adult game', 'adultgame', '18adult', '[adult]', 'milfzone', 'f95zone', 'masturbat'];
-const ADULT_WORDS = new Set(['xxx', 'r18', '18plus']);
-const ADULT_WEAK = new Set(['sex', 'sexo', 'seks', 'nude', 'nudes', 'naked', 'nudity', 'nackt', 'nackte', 'erotic', 'erotica', 'erotik', 'erotico', 'boobs', 'tits', 'titties', 'pussy', 'milf', 'fetish', 'bdsm', 'blowjob', 'handjob', 'anal', 'cumshot', 'creampie', 'gangbang', 'threesome', 'desnuda', 'desnudas', 'desnudo', 'pelada', 'peladas', 'lewd']);
-const YOUTH = new Set(['teen', 'teens', 'teenager', 'young', 'child', 'children', 'kid', 'kids', 'minor', 'minors', 'underage', 'school', 'schoolgirl', 'schoolboy', 'girl', 'girls', 'boy', 'boys', 'baby', 'jung', 'kinder', 'kind', 'schuler', 'schulerin', 'madchen', 'junge']);
+// ---------- FILTER (Jugendschutz) ----------
+// Dieselben Regeln wie filter.py, mit derselben Wortliste filter_woerter.txt.
+// Gilt für Namen, die erst hier im Browser sichtbar werden.
+let filterRules = null;
+async function loadFilterRules() {
+  const abschnitt = {'eindeutige-teile': 'teile', 'eindeutige-woerter': 'woerter', 'zweideutige-woerter': 'zweideutig', 'kinder-jugend': 'jugend'};
+  const r = {teile: [], woerter: new Set(), zweideutig: new Set(), jugend: new Set()};
+  try {
+    const res = await fetch('filter_woerter.txt', {cache: 'no-cache'});
+    if (!res.ok) return null;
+    let cur = null;
+    for (let line of (await res.text()).split('\n')) {
+      line = line.split('#')[0].trim();
+      if (!line) continue;
+      const kopf = /^==\s*([\w-]+)\s*==$/.exec(line);
+      if (kopf) { cur = abschnitt[kopf[1].toLowerCase()] || null; continue; }
+      if (!cur) continue;
+      if (cur === 'teile') r.teile.push(fold(line)); else r[cur].add(fold(line));
+    }
+  } catch (e) { return null; }
+  return (filterRules = r);
+}
 function looksAdult(main, extra) {
+  if (!filterRules) return true;                     // ohne Wortliste nichts Neues zeigen
+  const R = filterRules;
   const all = fold([...main, ...extra].join(' '));
-  if (ADULT_PARTS.some(p => all.includes(p)) || all.includes('18+') || all.includes('+18')) return true;
-  const wAll = new Set(all.match(/[\p{L}\p{N}]+/gu) || []);
-  if ([...wAll].some(w => ADULT_WORDS.has(w))) return true;
-  const wMain = (fold(main.join(' ')).match(/[\p{L}\p{N}]+/gu) || []).filter(w => ADULT_WEAK.has(w));
-  const weak = new Set(wMain);
-  return weak.size >= 2 || (weak.size > 0 && [...wAll].some(w => YOUTH.has(w)));
+  const woerter = new Set(all.match(/[\p{L}\p{N}]+/gu) || []);
+  if (R.teile.some(t => all.includes(t))) return true;                          // Regel 1
+  if ([...woerter].some(w => R.woerter.has(w))) return true;                    // Regel 2
+  const zweideutig = new Set((fold(main.join(' ')).match(/[\p{L}\p{N}]+/gu) || []).filter(w => R.zweideutig.has(w)));
+  if (zweideutig.size >= 2) return true;                                         // Regel 3
+  return zweideutig.size > 0 && [...woerter].some(w => R.jugend.has(w));         // Regel 4
 }
 const liveQueue = [];
 let liveBusy = false;
 function needsLive(d) {
+  if (!filterRules) return false;                    // FILTER: ohne Wortliste keine Live-Prüfung
   return d.h === 'mega' && d.k && !d._live && (!d.s || d.s === 'unknown' || (!d.n && d.s === 'online'));
 }
 function enqueueLive(d, el) {

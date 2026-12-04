@@ -222,6 +222,7 @@ async function execute() {
   renderCats(catCount);
   $('list').innerHTML = '';
   await showMore(my, true);
+  if (my === run) renderFresh();
   try {
     const u = new URL(location.href);
     q ? u.searchParams.set('q', q) : u.searchParams.delete('q');
@@ -246,7 +247,7 @@ async function showMore(my, first) {
     list.innerHTML = '';
     const box = document.createElement('div');
     box.className = 'empty';
-    if (!IDX.n) box.innerHTML = 'Der Index wird gerade aufgebaut. Der Crawler läuft alle 6 Stunden – schau bald wieder vorbei.';
+    if (!IDX.n) box.innerHTML = 'Der Index wird gerade aufgebaut. Der Crawler läuft jede Stunde – schau bald wieder vorbei.';
     else box.innerHTML = 'Keine Treffer. Probiere einen anderen oder englischen Begriff, weniger Filter oder die <a href="linkfinder.html">Live-Suche über Google</a>.';
     list.appendChild(box);
     updateStatus();

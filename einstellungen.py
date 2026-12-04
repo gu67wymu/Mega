@@ -33,17 +33,17 @@ def env_int(name, default):
 # ---------------- Einstellungen (per Umgebungsvariable änderbar) ----------------
 OUT = os.environ.get("MEGA_OUT", os.path.join(ROOT, "out"))
 STATE = os.path.join(OUT, "state")
-TIME_BUDGET = env_int("TIME_BUDGET", 50 * 60)        # Gesamtzeit je Lauf
-CC_BUDGET = env_int("CC_BUDGET", 23 * 60)            # davon Common Crawl
-DEEP_BUDGET = env_int("DEEP_BUDGET", 5 * 60)         # ergiebige Websites im Archiv
-REVISIT_BUDGET = env_int("REVISIT_BUDGET", 12 * 60)  # Fundseiten erneut besuchen (ergiebigste Quelle)
-SEED_BUDGET = env_int("SEED_BUDGET", 2 * 60)         # seeds.txt
-MEGA_BUDGET = env_int("MEGA_BUDGET", 9 * 60)         # MEGA-Prüfungen
+TIME_BUDGET = env_int("TIME_BUDGET", 25 * 60)        # Gesamtzeit je Lauf (Lauf jede Stunde)
+CC_BUDGET = env_int("CC_BUDGET", 8 * 60)             # davon Common Crawl
+DEEP_BUDGET = env_int("DEEP_BUDGET", 4 * 60)         # ergiebige Websites im Archiv
+REVISIT_BUDGET = env_int("REVISIT_BUDGET", 6 * 60)   # Fundseiten erneut besuchen (ergiebigste Quelle)
+SEED_BUDGET = env_int("SEED_BUDGET", 1 * 60)         # seeds.txt
+MEGA_BUDGET = env_int("MEGA_BUDGET", 4 * 60)         # MEGA-Prüfungen (mindestens; nutzt auch die Restzeit)
 CC_WORKERS = env_int("CC_WORKERS", 3)
-CC_MAX_FILES = env_int("CC_MAX_FILES", 250)          # Rücksicht auf Common Crawl
+CC_MAX_FILES = env_int("CC_MAX_FILES", 45)           # je Lauf – Rücksicht auf Common Crawl (≈1000 am Tag)
 CC_OLDER_SHARE = 0.25                                # Anteil älterer Crawls
 SITE_WORKERS = env_int("SITE_WORKERS", 12)
-DEEP_HOSTS = env_int("DEEP_HOSTS", 15)               # Websites je Lauf im Archiv
+DEEP_HOSTS = env_int("DEEP_HOSTS", 5)                # Websites je Lauf im Archiv
 DEEP_PAGES = env_int("DEEP_PAGES", 120)              # Seiten je Website
 DEEP_WORKERS = env_int("DEEP_WORKERS", 6)
 DEEP_BLOCKS = env_int("DEEP_BLOCKS", 3)               # Index-Blöcke je Website (je ~3000 Einträge)

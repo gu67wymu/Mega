@@ -2,7 +2,7 @@
 <!--
   MegaSearch – Aufbau der Suchseite (nur das Gerüst).
   Aussehen: design.css
-  Logik:    grundlagen.js -> suche.js -> livecheck.js -> anzeige.js
+  Logik:    grundlagen.js -> suche.js -> livecheck.js -> nachsuche.js -> anzeige.js
   Die Endung ?v=... hinter den Dateinamen wird beim Veröffentlichen durch eine
   Versionsnummer ersetzt, damit Browser immer die neuen Dateien laden.
 -->
@@ -46,13 +46,18 @@
   </div>
 
   <p class="status" id="status" aria-live="polite"></p>
+  <div class="dig">
+    <button type="button" class="chip" id="digBtn">Weitere Links suchen</button>
+    <span id="digInfo" aria-live="polite"></span>
+  </div>
   <div class="note" id="note" hidden></div>
+  <div class="list" id="fresh" hidden></div>
   <div class="list" id="list"></div>
   <button type="button" class="ghost" id="more" hidden>Mehr anzeigen</button>
 
   <section class="foot">
     <details id="statsBox"><summary>So wächst der Index</summary><div id="stats">Noch keine Daten.</div></details>
-    <p style="margin-top:14px">Der Crawler läuft automatisch alle 6 Stunden auf GitHub. Er durchsucht das öffentliche Webarchiv Common Crawl und Seiten, auf denen Links gepostet wurden, nach MEGA- und drload-Links und prüft bei MEGA, ob sie noch funktionieren. robots.txt wird beachtet, nicht jugendfreie Inhalte werden nicht aufgenommen. Noch ungeprüfte Links fragt die Seite beim Anzeigen direkt bei MEGA ab.</p>
+    <p style="margin-top:14px">Der Crawler läuft automatisch jede Stunde auf GitHub. Er durchsucht das öffentliche Webarchiv Common Crawl und Seiten, auf denen Links gepostet wurden, nach MEGA- und drload-Links und prüft bei MEGA, ob sie noch funktionieren. robots.txt wird beachtet, nicht jugendfreie Inhalte werden nicht aufgenommen. Noch ungeprüfte Links fragt die Seite beim Anzeigen direkt bei MEGA ab. Bei jedem Laden und mit „Weitere Links suchen“ liest die Seite außerdem selbst weitere archivierte Seiten der Websites, von denen die Treffer stammen.</p>
     <p>Lade nur Inhalte, die du rechtlich nutzen darfst. Illegale Inhalte bei MEGA melden: <a href="mailto:abuse@mega.io">abuse@mega.io</a> (abuse@mega.io)</p>
     <p><a href="linkfinder.html">Live-Suche über Google</a> · <a id="runsLink" href="https://github.com/gu67wymu/Mega/actions" target="_blank" rel="noopener">Crawler-Läufe</a><span id="unhideWrap" hidden> · <button type="button" id="unhide">Ausgeblendete wieder zeigen</button></span></p>
   </section>
@@ -61,6 +66,7 @@
 <script src="grundlagen.js?v=__BUILD__"></script>
 <script src="suche.js?v=__BUILD__"></script>
 <script src="livecheck.js?v=__BUILD__"></script>
+<script src="nachsuche.js?v=__BUILD__"></script>
 <script src="anzeige.js?v=__BUILD__"></script>
 </body>
 </html>

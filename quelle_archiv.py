@@ -81,6 +81,7 @@ class Archive:
         for h, sc in score.most_common():
             if sc < DEEP_MIN_SCORE or ":" in h or any(h == b or h.endswith("." + b) for b in BIG_SITES):
                 continue
+            # FILTER: gesperrte Websites (blocklist.txt) nicht im Archiv durchsuchen
             if self.pages.blocked(h):
                 continue
             info = self.pages.hosts.get(h) or {}
@@ -197,6 +198,7 @@ class Archive:
                 return None
             body = self.record(fn, off, ln)
             title, found = extract_from_html(body)
+            # FILTER: Seiten mit nicht jugendfreiem Titel überspringen
             if not found or C.is_adult([title, u]):
                 return u, 0, 0
             new = sum(1 for link in found if self.index.merge(link, u, title, "deep"))

@@ -175,6 +175,7 @@ class CommonCrawl:
             except (ValueError, KeyError, TypeError, AttributeError):
                 text = raw.replace(b"\\/", b"/").decode("utf-8", "replace")
                 links = [(h, t, i, k, "") for h, t, i, k, _, _ in C.find_links(text)]
+        # FILTER: Seiten mit nicht jugendfreiem Titel oder Adresse überspringen
         if C.is_adult([title, uri]):
             return 0
         new = 0

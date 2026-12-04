@@ -33,8 +33,9 @@ LITE_MAX = 4000
 STATUS_CODE = {"online": 1, "offline": 2, "badkey": 3}
 ALPH = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 # Dateien der Suchseite, die mit veröffentlicht werden
-SITE_FILES = ["index.html", "design.css", "grundlagen.js", "suche.js", "livecheck.js", "anzeige.js",
-              "index3.html", "linkfinder.html", "manifest.webmanifest",
+SITE_FILES = ["index.html", "design.css", "grundlagen.js", "suche.js", "livecheck.js", "nachsuche.js",
+              "anzeige.js", "filter_woerter.txt", "blocklist.txt", "index3.html", "linkfinder.html",
+              "manifest.webmanifest",
               "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "404.html"]
 CAT_WORDS = {
     "video": "video videos film filme movie movies serie series",
@@ -69,6 +70,7 @@ def src_words(e):
 
 
 def select_docs(items, blocklist):
+    # FILTER: nur Einträge in den Suchindex, die der Filter durchlässt
     docs = [e for e in items if not C.entry_blocked(e, blocklist)]
     docs.sort(key=lambda e: e.get("found", ""), reverse=True)
     return docs
@@ -128,6 +130,17 @@ def build_full(items, out_dir, blocklist=None):
         part = [C.compact_doc(e) for e in docs[s:s + DOCS_PER_SHARD]]
         C.write_json(os.path.join(base, "d", f"{s // DOCS_PER_SHARD}.json"), part)
 
+    # Bekannte Link-IDs, nach dem ersten Zeichen auf 64 kleine Listen verteilt. Die
+    # Nachsuche der Suchseite lädt nur die Listen, die sie braucht, und erkennt so,
+    # welche ihrer Funde wirklich neu sind.
+    os.makedirs(os.path.join(base, "ids"), exist_ok=True)
+    by_first = defaultdict(list)
+    for e in docs:
+        by_first[max(ALPH.find(e["id"][:1]), 0)].append(e["id"])
+    for k in range(len(ALPH)):
+        with open(os.path.join(base, "ids", f"{k}.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(sorted(by_first.get(k, []))))
+
     meta = {
         "v": 2,
         "bid": bid,
@@ -163,6 +176,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "_site"))
     args = ap.parse_args()
 
+    # FILTER: Sperrliste für den Suchindex laden
     blocklist = C.Blocklist(os.path.join(ROOT, "blocklist.txt"))
     data = C.read_json(os.path.join(args.state, "state", "links.json.gz"), {}) or {}
     items = data.get("items", [])

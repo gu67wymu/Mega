@@ -76,3 +76,8 @@ details summary{cursor:pointer;min-height:32px;color:var(--ink);font-weight:600}
   .btn{padding:0 14px}
 }
 @media(prefers-reduced-motion:reduce){.skel{animation:none}.toast{transition:none}}
+.dig{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 12px}
+.dig .chip:disabled{opacity:.55}
+#digInfo{color:var(--mute);font-size:14px}
+.freshHead{margin:0 0 8px;font-weight:600;color:var(--ok)}
+#fresh{margin-bottom:18px}
