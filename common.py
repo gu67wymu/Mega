@@ -27,10 +27,7 @@ from kategorien import (  # noqa: F401 – weitergereicht
     CATS, EXT_CAT, EXT_RX, EXT_MENTION_RX, ext_of, cat_of_name, cat_of_names, guess_cat,
     ext_summary,
 )
-from schutz import (  # noqa: F401 – weitergereicht
-    ADULT_STRONG_PARTS, ADULT_STRONG_WORDS, ADULT_WEAK_WORDS, YOUTH_WORDS, is_adult,
-    Blocklist, entry_blocked,
-)
+
 
 # Alles, was andere Dateien über C.<name> benutzen dürfen:
 __all__ = [
