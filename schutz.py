@@ -14,23 +14,15 @@ from texte import TOKEN_RX, fold
 
 
 ADULT_STRONG_PARTS = (
-    "porn", "hentai", "onlyfans", "nsfw", "fansly", "chaturbate", "stripchat",
-    "xvideos", "xhamster", "brazzers", "camgirl", "nacktbild", "nacktfoto",
-    "sexvideo", "sextape", "nopor", "rule34",
-    "adult game", "adultgame", "18adult", "[adult]", "milfzone", "f95zone", "masturbat",
+    
 )
-ADULT_STRONG_WORDS = {"xxx", "r18", "18plus", "порно", "порнуха"}
+ADULT_STRONG_WORDS = {}
 ADULT_WEAK_WORDS = {
-    "sex", "sexo", "seks", "nude", "nudes", "naked", "nudity", "nackt", "nackte",
-    "erotic", "erotica", "erotik", "erotico", "erotica", "boobs", "tits", "titties",
-    "pussy", "milf", "fetish", "bdsm", "blowjob", "handjob", "anal", "cumshot",
-    "creampie", "gangbang", "threesome", "desnuda", "desnudas", "desnudo", "pelada",
-    "peladas", "lewd", "секс", "голые", "эротика",
+    
 }
 YOUTH_WORDS = {
-    "teen", "teens", "teenager", "young", "child", "children", "kid", "kids", "minor",
-    "minors", "underage", "school", "schoolgirl", "schoolboy", "girl", "girls", "boy",
-    "boys", "baby", "jung", "kinder", "kind", "schuler", "schulerin", "madchen", "junge",
+    "child", "children", "kid", "kids", "minor",
+    "minors", "underage", "kinder", "kind"
 }
 
 
