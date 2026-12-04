@@ -10,10 +10,12 @@ Quellen, in dieser Reihenfolge:
  1. Common Crawl  – freies Archiv mit Milliarden Webseiten. Pro Lauf werden
     zufällige Archivdateien (WET = Seitentext, WAT = Links) nach MEGA-Links
     durchsucht.
- 2. Fundseiten    – Seiten, auf denen Links gefunden wurden, werden live
+ 2. Archiv        – ergiebige Websites gezielt im Common-Crawl-Index
+    nachschlagen und nur deren einzelne Seiten laden.
+ 3. Fundseiten    – Seiten, auf denen Links gefunden wurden, werden live
     erneut besucht (aktuelle Links, Nachbarseiten, Folgeseiten).
- 3. seeds.txt     – eigene Startadressen.
- 4. MEGA-API      – prüft Links mit Schlüssel: Name, Größe, Ordnerinhalt,
+ 4. seeds.txt     – eigene Startadressen.
+ 5. MEGA-API      – prüft Links mit Schlüssel: Name, Größe, Ordnerinhalt,
     online/offline.
 
 Regeln: robots.txt wird beachtet, pro Website höchstens eine Anfrage je
@@ -35,7 +37,7 @@ import time
 from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from urllib import robotparser
-from urllib.parse import urljoin, urlparse, urldefrag
+from urllib.parse import urljoin, urlparse, urldefrag, quote
 
 import requests
 
@@ -60,19 +62,29 @@ def env_int(name, default):
 OUT = os.environ.get("MEGA_OUT", os.path.join(ROOT, "out"))
 STATE = os.path.join(OUT, "state")
 TIME_BUDGET = env_int("TIME_BUDGET", 50 * 60)        # Gesamtzeit je Lauf
-CC_BUDGET = env_int("CC_BUDGET", 28 * 60)            # davon Common Crawl
+CC_BUDGET = env_int("CC_BUDGET", 23 * 60)            # davon Common Crawl
+DEEP_BUDGET = env_int("DEEP_BUDGET", 5 * 60)         # ergiebige Websites im Archiv
 REVISIT_BUDGET = env_int("REVISIT_BUDGET", 8 * 60)   # Fundseiten erneut besuchen
 SEED_BUDGET = env_int("SEED_BUDGET", 2 * 60)         # seeds.txt
 MEGA_BUDGET = env_int("MEGA_BUDGET", 9 * 60)         # MEGA-Prüfungen
 CC_WORKERS = env_int("CC_WORKERS", 3)
 CC_MAX_FILES = env_int("CC_MAX_FILES", 250)          # Rücksicht auf Common Crawl
 CC_OLDER_SHARE = 0.25                                # Anteil älterer Crawls
-SITE_WORKERS = env_int("SITE_WORKERS", 8)
+SITE_WORKERS = env_int("SITE_WORKERS", 12)
+DEEP_HOSTS = env_int("DEEP_HOSTS", 15)               # Websites je Lauf im Archiv
+DEEP_PAGES = env_int("DEEP_PAGES", 120)              # Seiten je Website
+DEEP_WORKERS = env_int("DEEP_WORKERS", 6)
+DEEP_MIN_SCORE = env_int("DEEP_MIN_SCORE", 3)        # so viele brauchbare Links muss eine Website schon haben
 MAX_API_CHECKS = env_int("MAX_API_CHECKS", 6000)
 FILE_BATCH = env_int("FILE_BATCH", 20)              # Datei-Links je MEGA-Anfrage
 MAX_ENTRIES = env_int("MAX_ENTRIES", 200000)
 CC_INDEX = os.environ.get("CC_INDEX", "https://index.commoncrawl.org/collinfo.json")
 CC_DATA = os.environ.get("CC_DATA", "https://data.commoncrawl.org/")
+CC_CDX = os.environ.get("CC_CDX", "https://index.commoncrawl.org/")
+# Riesige Plattformen: gezieltes Nachschlagen bringt dort nichts
+BIG_SITES = {"reddit.com", "twitter.com", "x.com", "facebook.com", "youtube.com", "google.com", "github.com",
+             "archive.org", "t.me", "telegram.me", "vk.com", "ok.ru", "pastebin.com", "wikipedia.org",
+             "discord.com", "instagram.com", "tiktok.com", "mega.nz", "mega.io", "linkedin.com", "pinterest.com"}
 MEGA_API = os.environ.get("MEGA_API", "https://g.api.mega.co.nz/cs")
 UA = "MegaSearchBot/2.0 (+https://gu67wymu.github.io/Mega/)"
 SITE_DELAY = 1.5
@@ -573,6 +585,168 @@ class CommonCrawl:
 
 
 # ==========================================================================
+# Archiv: ergiebige Websites gezielt im Common-Crawl-Index nachschlagen
+# ==========================================================================
+
+def warc_html(data):
+    """HTML-Text aus einem einzelnen (gzip-)WARC-Datensatz."""
+    raw = gzip.decompress(data)
+    _, _, rest = raw.partition(b"\r\n\r\n")          # WARC-Kopf
+    head, _, body = rest.partition(b"\r\n\r\n")      # HTTP-Kopf
+    if body[:2] == b"\x1f\x8b":
+        try:
+            body = gzip.decompress(body)
+        except OSError:
+            pass
+    m = re.search(rb"charset=[\"']?([A-Za-z0-9_-]+)", head)
+    enc = m.group(1).decode() if m else "utf-8"
+    try:
+        return body.decode(enc, "replace")
+    except LookupError:
+        return body.decode("utf-8", "replace")
+
+
+class Archive:
+    def __init__(self, cc, index, pages):
+        self.cc = cc
+        self.index = index
+        self.pages = pages
+        self.session = new_session()
+
+    def pick_hosts(self):
+        """Websites mit den meisten brauchbaren (nicht toten) Links, die länger nicht dran waren."""
+        score, sections = Counter(), {}
+        for e in list(self.index.items.values()):
+            if e.get("status") in ("offline", "badkey"):
+                continue
+            seen = set()
+            for src in e.get("src") or []:
+                u = urlparse(src)
+                h = u.netloc.lower().removeprefix("www.")
+                if not h or h in seen:
+                    continue
+                seen.add(h)
+                score[h] += 2 if e.get("status") == "online" else 1
+                seg = u.path.strip("/").split("/")[0] if u.path.count("/") >= 2 else ""
+                sections.setdefault(h, Counter())[seg] += 1
+        picked = []
+        for h, sc in score.most_common():
+            if sc < DEEP_MIN_SCORE or ":" in h or any(h == b or h.endswith("." + b) for b in BIG_SITES):
+                continue
+            info = self.pages.hosts.get(h) or {}
+            if info.get("deep_poor") or C.age_days(info.get("deep")) < 21:
+                continue
+            picked.append((h, sections.get(h, Counter())))
+            if len(picked) >= DEEP_HOSTS:
+                break
+        return picked
+
+    def captures(self, cid, pattern):
+        url = f"{CC_CDX}{cid}-index?url={quote(pattern, safe='/*:.')}&output=json&limit=1500"
+        try:
+            r = self.cc._get(url, tries=3)
+        except FileNotFoundError:          # "No Captures found"
+            return []
+        out = []
+        for line in r.text.splitlines():
+            try:
+                j = json.loads(line)
+                if str(j.get("status")) != "200" or "html" not in (j.get("mime-detected") or j.get("mime") or ""):
+                    continue
+                out.append((j["url"], j["filename"], int(j["offset"]), int(j["length"])))
+            except (ValueError, KeyError, TypeError):
+                continue
+        return out
+
+    def record(self, filename, offset, length):
+        r = self.session.get(CC_DATA + filename, timeout=(20, 60),
+                             headers={"Range": f"bytes={offset}-{offset + length - 1}"})
+        if r.status_code in (429, 503):
+            raise SlowDown(filename)
+        if r.status_code != 206:
+            raise ValueError(f"HTTP {r.status_code}")
+        return warc_html(r.content)
+
+    def dive(self, host, sections, cids, deadline, st):
+        """Bis zu DEEP_PAGES archivierte Seiten einer Website nach Links durchsuchen."""
+        top = [seg for seg, _ in sections.most_common(1) if seg]
+        patterns = [f"{host}/{top[0]}/*"] if top else []
+        patterns.append(f"{host}/*")
+        caps = {}
+        for cid in cids[:2]:
+            for pat in patterns:
+                if time.time() > deadline or len(caps) >= DEEP_PAGES:
+                    break
+                st["queries"] += 1
+                for u, fn, off, ln in self.captures(cid, pat):
+                    caps.setdefault(u, (fn, off, ln))
+                time.sleep(1.0)                       # Rücksicht auf den Index-Server
+            if len(caps) >= DEEP_PAGES:
+                break
+        cand = [(u, v) for u, v in caps.items() if u not in self.pages.pages and not SKIP_EXT.search(u)]
+        random.shuffle(cand)
+        cand = cand[:DEEP_PAGES]
+
+        def work(item):
+            u, (fn, off, ln) = item
+            if time.time() > deadline:
+                return None
+            body = self.record(fn, off, ln)
+            title, found = extract_from_html(body)
+            if not found or C.is_adult([title, u]):
+                return u, 0, 0
+            new = sum(1 for link in found if self.index.merge(link, u, title, "deep"))
+            self.pages.add(u, len(found))
+            return u, len(found), new
+
+        pages_n = links_n = 0
+        slow = 0
+        with ThreadPoolExecutor(DEEP_WORKERS) as ex:
+            for f in [ex.submit(work, c) for c in cand]:
+                try:
+                    res = f.result()
+                except SlowDown:
+                    slow += 1
+                    continue
+                except Exception:
+                    st["errors"] += 1
+                    continue
+                if res is None:
+                    continue
+                pages_n += 1
+                links_n += res[1]
+                st["new"] += res[2]
+        st["pages"] += pages_n
+        st["links"] += links_n
+        st["hosts"] += 1
+        info = self.pages.hosts.setdefault(host, {"links": 0, "pages": 0})
+        info["deep"] = C.now_iso()
+        info["deep_pages"] = info.get("deep_pages", 0) + pages_n
+        info["deep_links"] = info.get("deep_links", 0) + links_n
+        if info["deep_pages"] >= 60 and info["deep_links"] == 0:
+            info["deep_poor"] = True                 # bringt nichts – künftig auslassen
+        log(f"Archiv {host}: {len(caps)} Seiten im Index, {pages_n} gelesen, {links_n} Links")
+        if slow > 3:
+            raise SlowDown("Archiv überlastet")
+
+    def run(self, deadline, st):
+        cids = self.cc.crawls()
+        if not cids:
+            return
+        for host, sections in self.pick_hosts():
+            if time.time() > deadline - 20:
+                break
+            try:
+                self.dive(host, sections, cids, deadline, st)
+            except SlowDown:
+                log("Common-Crawl-Index überlastet – Archiv-Suche für diesen Lauf beendet")
+                break
+            except Exception as exc:
+                st["errors"] += 1
+                log("Archiv-Fehler", host, type(exc).__name__, str(exc)[:120])
+
+
+# ==========================================================================
 # MEGA-API
 # ==========================================================================
 
@@ -970,6 +1144,7 @@ def main():
     stats = {
         "run": C.now_iso(), "mode": args.mode,
         "cc": {"files": 0, "wet": 0, "wat": 0, "pages": 0, "links": 0, "mb": 0, "errors": 0},
+        "deep": {"hosts": 0, "queries": 0, "pages": 0, "links": 0, "new": 0, "errors": 0},
         "revisit": {"hosts": 0, "pages": 0, "links": 0, "new": 0, "blocked": 0},
         "seeds": {"hosts": 0, "pages": 0, "links": 0, "new": 0, "blocked": 0},
         "mega": {"checked": 0, "online": 0, "offline": 0, "badkey": 0, "unknown": 0, "errors": 0, "retries": 0},
@@ -977,10 +1152,10 @@ def main():
 
     if args.mode == "crawl":
         # 1) Common Crawl
-        cc_end = min(end - (REVISIT_BUDGET + SEED_BUDGET + MEGA_BUDGET), time.time() + CC_BUDGET)
+        cc = CommonCrawl(cc_state, index, pages.add)
+        cc_end = min(end - (DEEP_BUDGET + REVISIT_BUDGET + SEED_BUDGET + MEGA_BUDGET), time.time() + CC_BUDGET)
         if cc_end > time.time() + 60:
             log("== Common Crawl ==")
-            cc = CommonCrawl(cc_state, index, pages.add)
             try:
                 cc.run(cc_end, stats["cc"])
             except Exception as exc:
@@ -988,8 +1163,19 @@ def main():
                 stats["cc"]["error"] = type(exc).__name__
             log(f"Common Crawl: {stats['cc']['files']} Dateien, {stats['cc']['links']} Links")
 
+        # 2) Ergiebige Websites gezielt im Archiv nachschlagen
+        dp_end = min(end - (REVISIT_BUDGET + SEED_BUDGET + MEGA_BUDGET), time.time() + DEEP_BUDGET)
+        if dp_end > time.time() + 45:
+            log("== Archiv: ergiebige Websites ==")
+            try:
+                Archive(cc, index, pages).run(dp_end, stats["deep"])
+            except Exception as exc:
+                log("Archiv-Suche abgebrochen:", type(exc).__name__, str(exc)[:200])
+            d = stats["deep"]
+            log(f"Archiv: {d['hosts']} Websites, {d['pages']} Seiten, {d['links']} Links, {d['new']} neu")
+
         fetcher = Fetcher()
-        # 2) Fundseiten erneut besuchen
+        # 3) Fundseiten erneut besuchen
         rv_end = min(end - (SEED_BUDGET + MEGA_BUDGET), time.time() + REVISIT_BUDGET)
         tasks = pages.revisit_tasks()
         if tasks and rv_end > time.time() + 30:
@@ -997,14 +1183,14 @@ def main():
             crawl_hosts(fetcher, index, tasks, rv_end, stats["revisit"], "site", on_found=pages.add)
             pages.mark_visited(tasks)
 
-        # 3) seeds.txt
+        # 4) seeds.txt
         sd_end = min(end - MEGA_BUDGET, time.time() + SEED_BUDGET)
         seeds = load_seeds(os.path.join(ROOT, "seeds.txt"))
         if seeds and sd_end > time.time() + 20:
             log(f"== Seeds: {len(seeds)} Websites ==")
             crawl_hosts(fetcher, index, seeds, sd_end, stats["seeds"], "seed", max_pages_per_host=25, on_found=pages.add)
 
-        # 4) MEGA prüfen
+        # 5) MEGA prüfen
         mg_end = min(end, time.time() + MEGA_BUDGET)
         if AES is None:
             log("Hinweis: pycryptodome fehlt – Namen werden nicht entschlüsselt")
