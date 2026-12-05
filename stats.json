@@ -1,0 +1,136 @@
+{
+ "run": "2026-12-05T14:22:23+00:00",
+ "mode": "crawl",
+ "cc": {
+  "files": 45,
+  "wet": 11,
+  "wat": 34,
+  "pages": 1730631,
+  "links": 129,
+  "mb": 24341,
+  "errors": 0,
+  "crawl": "CC-MAIN-2026-47"
+ },
+ "deep": {
+  "hosts": 5,
+  "queries": 10,
+  "pages": 575,
+  "links": 767,
+  "new": 303,
+  "errors": 0
+ },
+ "revisit": {
+  "hosts": 178,
+  "pages": 1603,
+  "links": 5387,
+  "new": 261,
+  "blocked": 8
+ },
+ "seeds": {
+  "hosts": 7,
+  "pages": 74,
+  "links": 0,
+  "new": 0,
+  "blocked": 2
+ },
+ "mega": {
+  "checked": 654,
+  "online": 451,
+  "offline": 203,
+  "badkey": 0,
+  "unknown": 0,
+  "errors": 0,
+  "retries": 0,
+  "queue": 654,
+  "reasons": {}
+ },
+ "total": 16110,
+ "openable": 13424,
+ "online": 13424,
+ "added": 657,
+ "removed": 3,
+ "seconds": 869,
+ "folders": 951,
+ "history": [
+  {
+   "run": "2026-12-03T22:51:35+00:00",
+   "added": 1018,
+   "total": 1020,
+   "openable": 1010,
+   "cc_files": 250,
+   "cc_links": 505,
+   "checked": 17
+  },
+  {
+   "run": "2026-12-03T23:34:34+00:00",
+   "added": 1203,
+   "total": 2223,
+   "openable": 2097,
+   "cc_files": 250,
+   "cc_links": 686,
+   "checked": 479
+  },
+  {
+   "run": "2026-12-04T00:27:41+00:00",
+   "added": 1643,
+   "total": 3750,
+   "openable": 2958,
+   "cc_files": 250,
+   "cc_links": 982,
+   "checked": 2255
+  },
+  {
+   "run": "2026-12-04T04:13:41+00:00",
+   "added": 4817,
+   "total": 8564,
+   "openable": 6932,
+   "cc_files": 250,
+   "cc_links": 553,
+   "checked": 5811
+  },
+  {
+   "run": "2026-12-04T17:36:53+00:00",
+   "added": 4480,
+   "total": 13043,
+   "openable": 10892,
+   "cc_files": 45,
+   "cc_links": 83,
+   "checked": 4475
+  },
+  {
+   "run": "2026-12-04T23:16:29+00:00",
+   "added": 902,
+   "total": 13945,
+   "openable": 11645,
+   "cc_files": 45,
+   "cc_links": 72,
+   "checked": 898
+  },
+  {
+   "run": "2026-12-05T04:26:36+00:00",
+   "added": 1509,
+   "total": 15453,
+   "openable": 12973,
+   "cc_files": 45,
+   "cc_links": 97,
+   "checked": 1508
+  },
+  {
+   "run": "2026-12-05T14:22:23+00:00",
+   "added": 657,
+   "total": 16110,
+   "openable": 13424,
+   "cc_files": 45,
+   "cc_links": 129,
+   "checked": 654
+  }
+ ],
+ "cc_crawls": {
+  "CC-MAIN-2026-25": 52,
+  "CC-MAIN-2026-39": 61,
+  "CC-MAIN-2026-47": 891,
+  "CC-MAIN-2026-43": 66,
+  "CC-MAIN-2026-30": 49,
+  "CC-MAIN-2026-34": 61
+ }
+}
