@@ -10,7 +10,7 @@ Internet ──► Crawler ──► Zweig "megadata" ──► Suchindex ──
             (GitHub)     (alle Links)         (Stücke)      (GitHub Pages)
 ```
 
-Jede Stunde startet auf GitHub automatisch der Crawler (`.github/workflows/crawl.yml`):
+Etwa jede Stunde läuft auf GitHub der Crawler (`.github/workflows/crawl.yml`). Jeder Lauf startet am Ende selbst den nächsten, weil GitHubs Zeitplan viele Läufe auslässt:
 
 1. **Common Crawl** – durchsucht zufällige Dateien des freien Webarchivs (Milliarden Seiten) nach MEGA-Links.
 2. **Archiv** – schlägt Websites, auf denen schon viele Links gefunden wurden, gezielt im Common-Crawl-Archiv nach und lädt nur deren einzelne Seiten.
@@ -88,4 +88,5 @@ Jede Datei ist ein Bereich und erklärt oben in ein paar Sätzen, was sie macht.
 
 - **Einmalig:** Settings → Pages → Source: **GitHub Actions**. Erst dann ist der volle Index online.
 - **Manuell starten:** Actions → „MegaSearch Crawler“ → Run workflow.
+- **Anhalten:** Actions → „MegaSearch Crawler“ → ··· → Disable workflow. Wieder an: Enable workflow, dann Run workflow.
 - robots.txt wird beachtet. Nicht jugendfreie Inhalte werden nicht aufgenommen.
