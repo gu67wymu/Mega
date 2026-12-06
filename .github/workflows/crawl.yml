@@ -1,7 +1,11 @@
 # MegaSearch auf GitHub: Zeitplan und Schritte
 # ---------------------------------------------
-# Wann:   jede Stunde automatisch (schedule), von Hand über "Run workflow",
-#         und nach jeder Änderung an der Suchseite (push – dann nur veröffentlichen).
+# Wann:   etwa jede Stunde: jeder Such-Lauf startet am Ende selbst den nächsten
+#         (Job "weiter" ganz unten). Der Zeitplan (schedule) alle 6 Stunden ist nur
+#         die Reserve, falls diese Kette einmal abreißt – GitHub lässt geplante
+#         Läufe oft aus. Außerdem von Hand über "Run workflow" und nach jeder
+#         Änderung an der Suchseite (push – dann nur veröffentlichen).
+# Anhalten: Actions → MegaSearch Crawler → ··· → Disable workflow.
 # Was:    1. Programme einrichten  2. letzten Stand aus Zweig "megadata" holen
 #         3. crawler.py  4. neuen Stand speichern  5. searchindex.py baut die Seite
 #         6. Seite auf GitHub Pages veröffentlichen
@@ -9,7 +13,7 @@ name: MegaSearch Crawler
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -36,14 +40,13 @@ permissions:
   id-token: write
   actions: read
 
-concurrency:
-  group: megasearch
-  cancel-in-progress: false
-
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    concurrency:
+      group: megasearch
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -103,3 +106,33 @@ jobs:
         if: steps.deploy.outcome != 'success'
         run: |
           echo "::warning::Die Suchseite konnte nicht veröffentlicht werden. Einmalig nötig: Settings → Pages → Source: 'GitHub Actions'. Bis dahin nutzt die Seite den eingeschränkten Modus."
+
+  # Startet den nächsten Such-Lauf etwa eine Stunde nach dem Start dieses Laufs.
+  # Läuft schon ein anderer Such-Lauf (z. B. vom Zeitplan), startet er keinen zweiten.
+  weiter:
+    needs: run
+    if: ${{ always() && (needs.run.result == 'success' || needs.run.result == 'failure') && (github.event_name == 'schedule' || inputs.mode == 'crawl') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Warten und nächsten Lauf starten
+        run: |
+          start=$(gh run view "$GITHUB_RUN_ID" --json createdAt -q .createdAt)
+          warte=$(( $(date -d "$start" +%s) + 3600 - $(date +%s) ))
+          if [ "$warte" -gt 0 ]; then
+            echo "Nächster Lauf in $((warte / 60)) Minuten"
+            sleep "$warte"
+          fi
+          andere=$(gh run list --workflow crawl.yml --limit 20 --json databaseId,event,status \
+            -q "[.[] | select(.databaseId != $GITHUB_RUN_ID and .event != \"push\" and .status != \"completed\")] | length")
+          if [ "$andere" -gt 0 ]; then
+            echo "Es läuft schon ein anderer Lauf – kein zusätzlicher Start."
+            exit 0
+          fi
+          gh workflow run crawl.yml --ref main -f mode=crawl
+          echo "Nächster Lauf gestartet."
