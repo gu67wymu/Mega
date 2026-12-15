@@ -10,9 +10,4 @@
 gazwah.net
 
 # Websites mit Spielen/Inhalten für Erwachsene
-f95zone.to
-f95zone.to.it
-virdate.net
-androidadult.com
-18adultgames.com
-gamingpleasure.com
+
