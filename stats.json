@@ -1,0 +1,335 @@
+{
+ "run": "2026-12-26T16:23:34+00:00",
+ "mode": "crawl",
+ "cc": {
+  "files": 45,
+  "wet": 12,
+  "wat": 33,
+  "pages": 1809993,
+  "links": 77,
+  "mb": 25430,
+  "errors": 0,
+  "crawl": "CC-MAIN-2026-51"
+ },
+ "deep": {
+  "hosts": 5,
+  "queries": 9,
+  "pages": 555,
+  "links": 161,
+  "new": 140,
+  "errors": 0
+ },
+ "revisit": {
+  "hosts": 250,
+  "pages": 2145,
+  "links": 10449,
+  "new": 27,
+  "blocked": 8
+ },
+ "seeds": {
+  "hosts": 7,
+  "pages": 74,
+  "links": 0,
+  "new": 0,
+  "blocked": 2
+ },
+ "mega": {
+  "checked": 463,
+  "online": 314,
+  "offline": 149,
+  "badkey": 0,
+  "unknown": 0,
+  "errors": 0,
+  "retries": 0,
+  "queue": 463,
+  "reasons": {}
+ },
+ "total": 123279,
+ "openable": 85227,
+ "online": 85227,
+ "added": 226,
+ "removed": 1,
+ "seconds": 800,
+ "folders": 9908,
+ "history": [
+  {
+   "run": "2026-12-25T13:22:16+00:00",
+   "added": 361,
+   "total": 113387,
+   "openable": 77820,
+   "cc_files": 45,
+   "cc_links": 159,
+   "checked": 1011
+  },
+  {
+   "run": "2026-12-25T14:22:12+00:00",
+   "added": 65,
+   "total": 113452,
+   "openable": 77847,
+   "cc_files": 45,
+   "cc_links": 90,
+   "checked": 235
+  },
+  {
+   "run": "2026-12-25T15:22:14+00:00",
+   "added": 197,
+   "total": 113649,
+   "openable": 77963,
+   "cc_files": 45,
+   "cc_links": 105,
+   "checked": 501
+  },
+  {
+   "run": "2026-12-25T16:22:21+00:00",
+   "added": 163,
+   "total": 113812,
+   "openable": 78011,
+   "cc_files": 45,
+   "cc_links": 120,
+   "checked": 3129
+  },
+  {
+   "run": "2026-12-25T17:22:26+00:00",
+   "added": 229,
+   "total": 114041,
+   "openable": 78185,
+   "cc_files": 45,
+   "cc_links": 128,
+   "checked": 814
+  },
+  {
+   "run": "2026-12-25T18:22:24+00:00",
+   "added": 3518,
+   "total": 117559,
+   "openable": 81184,
+   "cc_files": 45,
+   "cc_links": 114,
+   "checked": 3748
+  },
+  {
+   "run": "2026-12-25T18:48:04+00:00",
+   "added": 387,
+   "total": 117946,
+   "openable": 81370,
+   "cc_files": 45,
+   "cc_links": 123,
+   "checked": 371
+  },
+  {
+   "run": "2026-12-25T19:48:29+00:00",
+   "added": 106,
+   "total": 118052,
+   "openable": 81432,
+   "cc_files": 45,
+   "cc_links": 86,
+   "checked": 219
+  },
+  {
+   "run": "2026-12-25T20:48:16+00:00",
+   "added": 157,
+   "total": 118209,
+   "openable": 81521,
+   "cc_files": 45,
+   "cc_links": 226,
+   "checked": 148
+  },
+  {
+   "run": "2026-12-25T21:48:13+00:00",
+   "added": 109,
+   "total": 118318,
+   "openable": 81581,
+   "cc_files": 45,
+   "cc_links": 76,
+   "checked": 206
+  },
+  {
+   "run": "2026-12-25T22:48:19+00:00",
+   "added": 690,
+   "total": 119008,
+   "openable": 82252,
+   "cc_files": 45,
+   "cc_links": 389,
+   "checked": 1084
+  },
+  {
+   "run": "2026-12-25T23:48:28+00:00",
+   "added": 260,
+   "total": 119268,
+   "openable": 82486,
+   "cc_files": 45,
+   "cc_links": 99,
+   "checked": 368
+  },
+  {
+   "run": "2026-12-26T00:48:29+00:00",
+   "added": 139,
+   "total": 119407,
+   "openable": 82556,
+   "cc_files": 45,
+   "cc_links": 145,
+   "checked": 521
+  },
+  {
+   "run": "2026-12-26T01:48:29+00:00",
+   "added": 63,
+   "total": 119470,
+   "openable": 82589,
+   "cc_files": 45,
+   "cc_links": 106,
+   "checked": 116
+  },
+  {
+   "run": "2026-12-26T02:48:24+00:00",
+   "added": 99,
+   "total": 119569,
+   "openable": 82663,
+   "cc_files": 45,
+   "cc_links": 113,
+   "checked": 241
+  },
+  {
+   "run": "2026-12-26T03:48:22+00:00",
+   "added": 162,
+   "total": 119730,
+   "openable": 82774,
+   "cc_files": 45,
+   "cc_links": 167,
+   "checked": 274
+  },
+  {
+   "run": "2026-12-26T04:48:20+00:00",
+   "added": 1035,
+   "total": 120764,
+   "openable": 83724,
+   "cc_files": 45,
+   "cc_links": 87,
+   "checked": 1140
+  },
+  {
+   "run": "2026-12-26T05:48:32+00:00",
+   "added": 276,
+   "total": 121039,
+   "openable": 83931,
+   "cc_files": 45,
+   "cc_links": 94,
+   "checked": 542
+  },
+  {
+   "run": "2026-12-26T06:08:59+00:00",
+   "added": 66,
+   "total": 121104,
+   "openable": 83971,
+   "cc_files": 45,
+   "cc_links": 81,
+   "checked": 66
+  },
+  {
+   "run": "2026-12-26T07:08:55+00:00",
+   "added": 83,
+   "total": 121187,
+   "openable": 84024,
+   "cc_files": 45,
+   "cc_links": 67,
+   "checked": 246
+  },
+  {
+   "run": "2026-12-26T08:09:18+00:00",
+   "added": 258,
+   "total": 121445,
+   "openable": 84218,
+   "cc_files": 45,
+   "cc_links": 147,
+   "checked": 391
+  },
+  {
+   "run": "2026-12-26T09:09:08+00:00",
+   "added": 146,
+   "total": 121590,
+   "openable": 84304,
+   "cc_files": 45,
+   "cc_links": 143,
+   "checked": 474
+  },
+  {
+   "run": "2026-12-26T10:09:01+00:00",
+   "added": 67,
+   "total": 121657,
+   "openable": 84336,
+   "cc_files": 45,
+   "cc_links": 92,
+   "checked": 136
+  },
+  {
+   "run": "2026-12-26T11:09:18+00:00",
+   "added": 358,
+   "total": 122015,
+   "openable": 84528,
+   "cc_files": 45,
+   "cc_links": 94,
+   "checked": 5420
+  },
+  {
+   "run": "2026-12-26T12:09:15+00:00",
+   "added": 190,
+   "total": 122205,
+   "openable": 84575,
+   "cc_files": 45,
+   "cc_links": 111,
+   "checked": 340
+  },
+  {
+   "run": "2026-12-26T13:09:17+00:00",
+   "added": 163,
+   "total": 122368,
+   "openable": 84703,
+   "cc_files": 45,
+   "cc_links": 88,
+   "checked": 812
+  },
+  {
+   "run": "2026-12-26T13:26:59+00:00",
+   "added": 171,
+   "total": 122539,
+   "openable": 84830,
+   "cc_files": 45,
+   "cc_links": 121,
+   "checked": 170
+  },
+  {
+   "run": "2026-12-26T14:23:23+00:00",
+   "added": 112,
+   "total": 122650,
+   "openable": 84885,
+   "cc_files": 45,
+   "cc_links": 127,
+   "checked": 278
+  },
+  {
+   "run": "2026-12-26T15:23:37+00:00",
+   "added": 405,
+   "total": 123054,
+   "openable": 85157,
+   "cc_files": 45,
+   "cc_links": 2015,
+   "checked": 755
+  },
+  {
+   "run": "2026-12-26T16:23:34+00:00",
+   "added": 226,
+   "total": 123279,
+   "openable": 85227,
+   "cc_files": 45,
+   "cc_links": 77,
+   "checked": 463
+  }
+ ],
+ "cc_crawls": {
+  "CC-MAIN-2026-25": 264,
+  "CC-MAIN-2026-39": 690,
+  "CC-MAIN-2026-47": 4499,
+  "CC-MAIN-2026-43": 701,
+  "CC-MAIN-2026-30": 686,
+  "CC-MAIN-2026-34": 689,
+  "CC-MAIN-2026-51": 6386
+ }
+}
